@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use Callosum in your work, cite the software and include the commit you tested."
+title: "Callosum"
+type: software
+authors:
+  - given-names: Patrick
+    family-names: Iben
+license: MIT
+repository-code: "https://github.com/patrickiben/callosum"
+abstract: "A browser application for comparing two knowledge maps with graph theory, text similarity, persistent homology and network models."
+keywords:
+  - knowledge graphs
+  - persistent homology
+  - network science
+  - collaboration

@@ -1,0 +1,49 @@
+name: Check Callosum
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  calculations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - name: Rebuild and compare the standalone HTML
+        run: python -IB build.py --check
+      - name: Test packaging and mathematical boundaries
+        run: python -IB verification/release.py
+      - name: Run synthetic graph, model and workspace tests
+        run: |
+          set -eu
+          for test in toolkit_app/tests/test_*.py; do python -IB "$test"; done
+      - name: Compare the exporter to the Lean model
+        run: |
+          set -eu
+          curl -fsSL --retry 3 https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          python -IB verification/check.py --lean "$RUNNER_TEMP/lean-4.36.0-linux/bin/lean"
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install playwright==1.64.1
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: python -IB verification/browser.py --browser ${{ matrix.engine }}

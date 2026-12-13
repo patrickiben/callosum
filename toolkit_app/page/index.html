@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Callosum · Explore</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/app.js"></script>
+    <script defer src="/map.js"></script>
+    <script defer src="/guide.js"></script>
+    <script defer src="/library.js"></script>
+    <script defer src="/builder.js"></script>
+    <script defer src="/research.js"></script>
+  </head>
+  <body>
+    <noscript>Enable JavaScript and WebAssembly to run Callosum.</noscript>
+    <div id="demo" hidden>Demo · Changes last until you reload. <a href="./Callosum.html" download="Callosum.html">Download the offline app</a></div>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <header>
+      <div class="bar">
+        <a href="#explore" data-go="explore" class="brand"
+          ><img src="/icon.svg" width="38" height="38" alt="" />Callosum</a
+        >
+        <nav aria-label="Workspace" id="nav"></nav>
+        <div id="tools"></div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><p class="empty">Opening your workspace…</p></main>
+    <dialog id="modal" aria-labelledby="mt"></dialog>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="wait" hidden role="status">
+      <div class="box"><span class="spin"></span><span id="working"></span></div>
+    </div>
+  </body>
+</html>
