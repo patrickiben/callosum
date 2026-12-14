@@ -2,7 +2,7 @@
 
 **Find common ground between two knowledge maps.** Compare the ideas two people care about, see how each person connects them, and pick something to try together.
 
-[Try the browser demo](https://patrickiben.github.io/callosum/) · [Get the offline app](docs/Callosum.html) · [Explore the mathematics](METHODS.md) · [Build and test](DEVELOPMENT.md)
+**[Download Callosum.html](https://github.com/patrickiben/callosum/releases/latest/download/Callosum.html)** · **[Try the live demo](https://patrickiben.github.io/callosum/)** · [Explore the mathematics](METHODS.md) · [Build and test](DEVELOPMENT.md)
 
 ![Two maps of interests joined through Cooking, Hiking and Photography, with a list of shared topics](images/compare.png)
 
@@ -17,7 +17,7 @@
 
 ## Use your own maps
 
-For a workspace you can return to, click **Download the offline app** in the demo, then double-click **Callosum.html**. You can also open the [HTML file on GitHub](docs/Callosum.html) and choose **Download raw file**. The file includes its own Python runtime. You need a current browser with WebAssembly and JavaScript enabled. No installation, account or server is required.
+[Download Callosum.html](https://github.com/patrickiben/callosum/releases/latest/download/Callosum.html) and double-click the file to open it in your browser. It works offline and saves your workspace in that browser profile. Use a current browser with JavaScript and WebAssembly enabled. No installation, account or server is required.
 
 - **Make a map** from a list, an outline, a spreadsheet, guided prompts or a collection of Markdown and text notes. Connect topics with arrows or wiki-style links.
 - **Compare two maps** of your own or exchange a selection with someone else. Review ambiguous names, confirm matches and keep related ideas distinct. The topic lists give keyboard access alongside the graph.
