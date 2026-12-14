@@ -29,9 +29,9 @@ function library() {
  <div class="row">${btn('Open map', 'map', 'maps', 'soft', b.id)}${btn('Compare', 'use', 'swap', 'plain', b.id)}${btn('Archive', 'archive', '', 'small plain subtle', b.id)}</div></section>`,
             )
             .join('')}</div>`
-        : `<section class="empty panel"><h2>Start with what interests you</h2><p>Write a few topics, then link any two. A map could be a garden plan, a skill swap or a collection of research notes.</p>${btn('Make your first map', 'create', 'plus', 'primary')} ${btn('Try the example', 'example', 'play', 'plain')}</section>`) +
+        : `<section class="empty panel"><h2>Start with what interests you</h2><p>Write a few topics and link any two — hobbies, projects, or everyday notes.</p>${btn('Make your first map', 'create', 'plus', 'primary')} ${btn('Try the example', 'example', 'play', 'plain')}</section>`) +
       (state.archived.length
-        ? `<details><summary>Archived maps (${state.archived.length})</summary><p>Archived maps stay in this workspace. Restore them to explore or compare again.</p>${state.archived.map((b) => btn('Restore ' + b.name, 'restore', 'rotate', 'linebtn', b.id)).join('')}</details>`
+        ? `<details><summary>Archived maps (${state.archived.length})</summary><p>Stored locally — restore any map to explore or compare again.</p>${state.archived.map((b) => btn('Restore ' + b.name, 'restore', 'rotate', 'linebtn', b.id)).join('')}</details>`
         : ''),
   );
 }
@@ -109,7 +109,7 @@ async function editNote(i) {
     n ? n.title : 'Add a topic',
     `<form>${n ? '' : `<label>Topic name<input type="text" id="topicName" maxlength="120" autofocus required></label>`}
  <label>Note<textarea id="noteText" rows="7" ${locked ? 'readonly' : n ? 'autofocus' : ''} placeholder="What do you want to remember or share?">${esc(editing.body)}</textarea></label>
- <p class="smalltxt">${locked ? 'Read-only · change this note in its original folder.' : 'Select a topic to add a link. To remove a link, delete its [[brackets and text]] in the note.'}</p>
+ <p class="smalltxt">${locked ? 'Read-only · change this note in its original folder.' : 'Pick a topic below to link, or delete its [[brackets]] in the note.'}</p>
  ${!locked && activeMap.notes.length > Number(!!n) ? `<div class="row stretch"><select id="dest" aria-label="Link to a topic">${options([['', 'Choose another topic'], ...activeMap.notes.flatMap((v, j) => (j === i ? [] : [[j, v.title]]))], '')}</select>${btn('Add link', 'addLink', 'plus', 'soft')}</div>` : ''}
  ${links.length ? `<p class="smalltxt">Saved links · ${links.map((j) => esc(activeMap.notes[j].title)).join(' · ')}</p>` : ''}
  ${locked ? btn('Done', 'close', '', 'primary') : formEnd('Save topic', 'saveTopic')}</form>`,
@@ -119,7 +119,7 @@ function sharing() {
   const r = activeMap;
   show(
     'Share selected topics',
-    `<p>Choose what leaves this device. The file includes the map name, selected topic titles and links between them. Check for personal details before sending it.</p><label>Shared map name<input id="shareName" maxlength="120" value="${esc(bname(openID))}"></label>
+    `<p>Includes only the map name, selected topic titles, and links between them.</p><label>Shared map name<input id="shareName" maxlength="120" value="${esc(bname(openID))}"></label>
  <div class="between"><strong>Topics</strong><div>${btn('All', 'shareSelect', '', 'plain small', 'all')}${btn('None', 'shareSelect', '', 'plain small', 'none')}</div></div><div class="checks">${r.notes.map((n, i) => `<label><input type="checkbox" value="${i}">${esc(n.title)}</label>`).join('')}</div><p class="smalltxt" id="shareInfo" role="status"></p>
  <details><summary>Preview exactly what’s included</summary><pre id="preview"></pre></details>${btn('Download selected map', 'shareNow', 'download', 'primary')}`,
   );
@@ -146,7 +146,7 @@ function importMap(i) {
   importNotes = null;
   show(
     'Import a map or notes',
-    `<p>Drop one Callosum map or several text and Markdown notes below. Pick the files to copy. For a spreadsheet, choose Make a map → Spreadsheet.</p><div class="drop"><label>Choose files or drag them here<input type="file" id="source" accept=".json,.md,.txt" multiple></label><label>Or select a folder of notes<input type="file" id="tree" webkitdirectory multiple></label><small>Callosum copies only selected .md and .txt files from a folder. It leaves the originals alone.</small></div><label>New map name<input id="mapName" maxlength="120" placeholder="Name this copy"></label><div id="importInfo"></div>${formEnd('Import map', 'doImport')}`,
+    `<p>Drop a Callosum .json map or .md / .txt notes below (originals stay untouched).</p><div class="drop"><label>Choose files or drag them here<input type="file" id="source" accept=".json,.md,.txt" multiple></label><label>Or select a folder of notes<input type="file" id="tree" webkitdirectory multiple></label><small>Copies only selected .md and .txt files and leaves originals untouched.</small></div><label>New map name<input id="mapName" maxlength="120" placeholder="Name this copy"></label><div id="importInfo"></div>${formEnd('Import map', 'doImport')}`,
   );
   const drop = $('.drop');
   let loadID = 0;
@@ -204,7 +204,7 @@ function importMap(i) {
           throw Error('Import a single map, or choose .txt and .md files.');
         importNotes = fs;
         $('#importInfo').innerHTML =
-          `<div class="between"><strong>${fs.length} notes available</strong><div>${btn('All', 'shareSelect', '', 'plain small', 'all')}${btn('None', 'shareSelect', '', 'plain small', 'none')}</div></div><div class="checks">${fs.map((f, i) => `<label><input type="checkbox" value="${i}" ${folder ? '' : 'checked'}>${esc(f.webkitRelativePath || f.name)}</label>`).join('')}</div><p class="smalltxt">Each selected filename becomes one topic. Choose distinct names. Links in note text stay in the copy.</p>`;
+          `<div class="between"><strong>${fs.length} notes available</strong><div>${btn('All', 'shareSelect', '', 'plain small', 'all')}${btn('None', 'shareSelect', '', 'plain small', 'none')}</div></div><div class="checks">${fs.map((f, i) => `<label><input type="checkbox" value="${i}" ${folder ? '' : 'checked'}>${esc(f.webkitRelativePath || f.name)}</label>`).join('')}</div><p class="smalltxt">Each selected filename becomes a topic; [[links]] in notes stay intact.</p>`;
         return;
       }
       $('#importInfo').innerHTML =
@@ -316,7 +316,7 @@ function savedView() {
       btn('Review forecasts', 'forecasts', 'graph') + btn('Explore maps', 'explore', 'explore', 'primary'),
     ) +
       (!state.saved.length
-        ? `<div class="panel empty"><h2>Keep a promising connection here</h2><p>Pick a pair in Explore and save it. You can add a plan, share it or track a 14-day first step.</p>${btn('Explore maps', 'explore', 'arrow', 'soft')}</div>`
+        ? `<div class="panel empty"><h2>Keep a promising connection here</h2><p>Save any pair in Explore to write a plan or track a 14-day first step.</p>${btn('Explore maps', 'explore', 'arrow', 'soft')}</div>`
         : `<div class="grid">${state.saved.map((c) => `<section class="panel card"><div class="between">${key(c.date.slice(0, 10), 'b')}${forecast(c.id) ? '<small>' + esc(forecast(c.id).outcome || 'Follow up by ' + forecast(c.id).due) + '</small>' : ''}</div><h2>${esc(pairName(c))}</h2><p>${esc(c.note || c.why)}</p><div class="row">${btn('Open idea', 'plan', 'edit', 'soft', c.id)}${researchEnabled() ? btn('Research', 'fromPair', 'research', 'plain', c.id) : ''}</div></section>`).join('')}</div>`),
   );
 }
@@ -332,7 +332,7 @@ function plan(id) {
  ${
    f
      ? `<p>Forecast ${f.percent}% · recorded ${esc(f.date)}</p><blockquote>${esc(f.plan)}</blockquote>${f.outcome ? '<p>Recorded outcome · ' + esc(f.outcome) + '</p>' : `<p>Only count steps completed by the date above. The outcome is final.</p><div class="row">${btn('Yes', 'outcome', 'tick', 'soft', 'yes')}${state.today > f.due ? btn('No', 'outcome', '', '', 'no') : ''}${btn('Unknown', 'outcome', '', 'plain', 'unknown')}</div>`}`
-     : `<p class="smalltxt">Your own estimate. Record this before you start. The original plan and forecast stay fixed for follow-up.</p><label>Chance of finishing (%)<input type="number" id="percent" min="0" max="100" placeholder="0 to 100"></label>${btn('Save plan & lock forecast', 'forecast', 'graph', 'soft')}`
+     : `<p class="smalltxt">Record your own chance estimate before starting (locked once saved).</p><label>Chance of finishing (%)<input type="number" id="percent" min="0" max="100" placeholder="0 to 100"></label>${btn('Save plan & lock forecast', 'forecast', 'graph', 'soft')}`
  }</details>
  <div class="between">${btn('Remove from saved', 'remove', '', 'plain small danger', id)}${btn('Close', 'close', '', 'plain')}</div>`,
   );
@@ -348,7 +348,7 @@ function forecastStats() {
   );
   show(
     'How did our forecasts do?',
-    `<p>Did we finish our first step together by the deadline? Your estimates are kept separate from graph scores. Example maps are excluded.</p>
+    `<p>Tracks your 14-day step estimates separately from map scores (examples excluded).</p>
  <p>${rated.length} scored · ${data.filter((f) => !f.outcome).length} open · ${data.filter((f) => f.outcome === 'unknown').length} unknown · ${state.forecasts.length - data.length} examples</p>
  ${
    rated.length
@@ -377,7 +377,7 @@ Object.assign(actions, {
   remove: (id) =>
     show(
       'Remove this idea?',
-      `<p>${esc(pairName(pin(id)))} will leave Saved. Local history, past outcomes and research records remain.</p>${formEnd('Remove idea', 'unkeep', id)}`,
+      `<p>Removes ${esc(pairName(pin(id)))} from Saved while keeping forecasts and studies.</p>${formEnd('Remove idea', 'unkeep', id)}`,
     ),
   unkeep: async (id) => {
     state.saved = await api('unkeep', { id });
@@ -410,10 +410,10 @@ actions.mentions = async () => {
   );
   show(
     'Find links in your notes',
-    `<p>Review mentions of other topic names, ignoring case. Existing links and fenced code are skipped. Only titles with at least three characters are considered. A mention can be a coincidence.</p>
+    `<p>Finds unlinked mentions of topic names (≥ 3 letters) outside code blocks.</p>
  ${
    suggestions.rows.length
-     ? `<p>Choose the links to append to the original notes in this map. Original sentences stay intact. ${suggestions.more ? 'Showing the first 80 suggestions. Run again after adding links.' : ''}</p><div class="checks mentions">${suggestions.rows.map((r, i) => `<label><input type="checkbox" value="${i}"><span><strong>${esc(r.source)} → ${esc(r.target)}</strong><small>${esc(r.left)}<mark>${esc(r.word)}</mark>${esc(r.right)}</small></span></label>`).join('')}</div>${formEnd('Add selected links', 'addMentions')}`
+     ? `<p>Select mentions to append as [[links]] without changing your sentences.${suggestions.more ? ' (First 80 shown.)' : ''}</p><div class="checks mentions">${suggestions.rows.map((r, i) => `<label><input type="checkbox" value="${i}"><span><strong>${esc(r.source)} → ${esc(r.target)}</strong><small>${esc(r.left)}<mark>${esc(r.word)}</mark>${esc(r.right)}</small></span></label>`).join('')}</div>${formEnd('Add selected links', 'addMentions')}`
      : '<div class="tip">No new mentions found. Open a topic to add a link yourself.</div>'
  }`,
     true,

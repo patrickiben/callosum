@@ -135,8 +135,8 @@ function composer() {
   const guided = mode === 'guided',
     sheet = mode === 'table';
   $('#composer').innerHTML = guided
-    ? `<p>Start with one topic. List related ideas separated by commas. Skip any prompts you like.</p>${['Who or what is this about?', 'What interests you?', 'What could you offer?', 'What would you like to learn?', 'What could you try together?'].map((s, i) => `<label>${s}<input class="prompt" value="${esc(draftMap.guided[i])}" placeholder="${['Community garden', 'Plants, cooking', 'Drawing, planning', 'Composting', 'Sunday workshop'][i]}"></label>`).join('')}`
-    : `<p>${sheet ? 'Paste two columns from a spreadsheet or choose a CSV or TSV file. A middle column can describe the link.' : 'One topic per line. Indent a line to connect it to the topic above, or use arrows. Add a note with a spaced dash.'}</p>
+    ? `<p>Start with one main topic and separate related ideas with commas.</p>${['Who or what is this about?', 'What interests you?', 'What could you offer?', 'What would you like to learn?', 'What could you try together?'].map((s, i) => `<label>${s}<input class="prompt" value="${esc(draftMap.guided[i])}" placeholder="${['Community garden', 'Plants, cooking', 'Drawing, planning', 'Composting', 'Sunday workshop'][i]}"></label>`).join('')}`
+    : `<p>${sheet ? 'Paste two or three columns (From, optional Link, To) or choose a CSV/TSV.' : 'One topic per line — indent or use → to link, and " - " to add a note.'}</p>
  <label>${sheet ? 'From → To' : 'Topics'}<textarea id="topics" rows="8" spellcheck="false" placeholder="${sheet ? 'Source&#9;Relationship&#9;Target&#10;Sam&#9;teaches&#9;Music' : 'Outdoors&#10;  Hiking&#10;  Photography - I like shooting on film.&#10;Hiking → Birdwatching → Photography'}">${esc(draftMap[mode])}</textarea></label>
  ${sheet ? '<label>Choose a spreadsheet export<input id="tableFile" type="file" accept=".csv,.tsv,.txt"></label>' : ''}`;
   if ($('#tableFile'))
@@ -174,7 +174,7 @@ function previewBuilder() {
     return;
   }
   if (!r) {
-    box.innerHTML = `<h3>Live preview</h3><p>See your topics and links here as you type. Each tab has a separate draft. Only this tab will be saved.</p><div class="sample">${ico('maps', 42)}<p>${mode === 'table' ? 'Sam → Music' : mode === 'guided' ? 'Garden → Composting' : 'Hiking → Birdwatching'}</p><small>Example connection</small></div>`;
+    box.innerHTML = `<h3>Live preview</h3><p>Topics and links appear here live as you type.</p><div class="sample">${ico('maps', 42)}<p>${mode === 'table' ? 'Sam → Music' : mode === 'guided' ? 'Garden → Composting' : 'Hiking → Birdwatching'}</p><small>Example connection</small></div>`;
     return;
   }
   readyNotes = r.notes;

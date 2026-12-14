@@ -101,8 +101,8 @@ function graph(nodes, edges, click) {
         b.fy += y * f;
       }
       visible.forEach((v) => {
-        const l = split && v.c === 'b' ? 0.537 : 0.07,
-          r = split && v.c === 'a' ? 0.463 : 0.93;
+        const l = split && v.c === 'b' ? 0.545 : 0.1,
+          r = split && v.c === 'a' ? 0.455 : 0.9;
         v.x = Math.min(w * r, Math.max(w * l, v.x + Math.max(-14, Math.min(14, v.fx)) * heat));
         v.y = Math.min(h - 62, Math.max(top, v.y + Math.max(-14, Math.min(14, v.fy)) * heat));
       });
@@ -112,10 +112,11 @@ function graph(nodes, edges, click) {
   function draw() {
     const dark = document.body.classList.contains('dark');
     const colors = dark
-      ? { a: '#aba4ff', b: '#4bd3bf', ab: '#ffc76e' }
+      ? { a: '#b8b7ff', b: '#68dfd0', ab: '#f5c370' }
       : { a: '#6955d9', b: '#118778', ab: '#df8a21' };
-    const ink = dark ? '#f4f5ff' : '#263247',
-      paper = dark ? '#172331' : '#ffffff';
+    const ink = dark ? '#eeedfb' : '#181d2e',
+      paper = dark ? '#161c30' : '#ffffff',
+      halo = dark ? 'rgba(18, 23, 40, 0.86)' : 'rgba(255, 255, 255, 0.9)';
     ctx.clearRect(0, 0, w, h);
     const hi = new Set(hover ? [hover, ...byid.get(hover).near] : focus);
     const spillMax = spill ? Math.max(1, ...[...spill.map.values()].map(Math.abs)) : 1;
@@ -144,9 +145,9 @@ function graph(nodes, edges, click) {
       const a = byid.get(u),
         b = byid.get(v),
         on = hi.has(u) && hi.has(v);
-      ctx.strokeStyle = on ? nodeColor(a) : dark ? '#8295bb' : '#8292b5';
-      ctx.globalAlpha = on ? 0.94 : hi.size ? 0.24 : spill ? 0.62 : 0.56;
-      ctx.lineWidth = on ? 2.6 : 1.3;
+      ctx.strokeStyle = on ? nodeColor(a) : dark ? '#586286' : '#96a1bd';
+      ctx.globalAlpha = on ? 0.9 : hi.size ? 0.16 : spill ? 0.5 : 0.36;
+      ctx.lineWidth = on ? 1.85 : 1.05;
       ctx.beginPath();
       ctx.moveTo(a.px, a.py);
       ctx.lineTo(b.px, b.py);
@@ -171,11 +172,17 @@ function graph(nodes, edges, click) {
         inSpill = !spill || spill.map.has(v.id);
       ctx.globalAlpha = (hi.size && !on) || !inSpill ? 0.48 : 1;
       ctx.fillStyle = nodeColor(v);
-      if (on || v.c === 'ab' || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45)) {
+      const focal = on || v.c === 'ab' || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45);
+      if (focal || (dark && inSpill)) {
         ctx.save();
-        ctx.globalAlpha = 0.16;
+        const glowR = r + (on ? 13 : focal ? 10 : 7);
+        const g = ctx.createRadialGradient(v.px, v.py, r * 0.4, v.px, v.py, glowR);
+        g.addColorStop(0, nodeColor(v));
+        g.addColorStop(1, dark ? 'rgba(18,23,40,0)' : 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.globalAlpha = on ? 0.3 : focal ? 0.2 : hi.size ? 0.04 : 0.1;
         ctx.beginPath();
-        ctx.arc(v.px, v.py, r + 7, 0, 7);
+        ctx.arc(v.px, v.py, glowR, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -194,23 +201,31 @@ function graph(nodes, edges, click) {
       boxes.push([v.px - r, v.py - r, v.px + r, v.py + r]);
     }
     ctx.textAlign = 'center';
-    for (const v of [...visible].sort((a, b) => Number(hi.has(b.id)) - Number(hi.has(a.id)))) {
+    const pillRect = (rx, ry, rw, rh, rad) => {
+      ctx.beginPath();
+      ctx.moveTo(rx + rad, ry);
+      ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, rad);
+      ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, rad);
+      ctx.arcTo(rx, ry + rh, rx, ry, rad);
+      ctx.arcTo(rx, ry, rx + rw, ry, rad);
+      ctx.closePath();
+    };
+    for (const v of [...visible].sort((a, b) => Number(hi.has(b.id)) - Number(hi.has(a.id)) || Number(b.c === 'ab') - Number(a.c === 'ab'))) {
       const on = hi.has(v.id),
-        t = v.name.length > 22 ? v.name.slice(0, 21) + '…' : v.name;
-      ctx.font = `${on || v.c === 'ab' ? 650 : 500} 12px -apple-system,BlinkMacSystemFont,system-ui,sans-serif`;
-      const m = ctx.measureText(t).width / 2 + 5,
-        x = Math.max(m + 3, Math.min(w - m - 3, v.px)),
-        y = v.py + v.radius + 5;
-      if (v.px < 0 || v.px > w || y > h || y < 0) continue;
-      if (!on && boxes.some(([l, t, r, b]) => x + m > l && x - m < r && y + 18 > t && y < b)) continue;
-      boxes.push([x - m, y, x + m, y + 18]);
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = 4;
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = paper;
-      ctx.strokeText(t, x, y + 12);
+        t = v.name.length > 24 ? v.name.slice(0, 23) + '…' : v.name;
+      ctx.font = `${on || v.c === 'ab' ? 520 : 420} 11.5px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif`;
+      const m = ctx.measureText(t).width / 2 + 6,
+        x = Math.max(m + 6, Math.min(w - m - 6, v.px)),
+        y = v.py + v.radius + 6;
+      if (v.px < 0 || v.px > w || y > h - 18 || y < 10) continue;
+      if (!on && boxes.some(([l, t0, r0, b0]) => x + m > l && x - m < r0 && y + 17 > t0 && y < b0)) continue;
+      boxes.push([x - m, y, x + m, y + 17]);
+      ctx.globalAlpha = hi.size && !on ? 0.55 : 0.9;
+      ctx.fillStyle = halo;
+      pillRect(x - m, y, m * 2, 16.5, 5);
+      ctx.fill();
       ctx.fillStyle = ink;
-      ctx.globalAlpha = hi.size && !on ? 0.75 : 1;
+      ctx.globalAlpha = hi.size && !on ? 0.5 : on || v.c === 'ab' ? 1 : 0.88;
       ctx.fillText(t, x, y + 12);
     }
     ctx.globalAlpha = 1;
@@ -489,7 +504,7 @@ function renderList() {
   work.focus([]);
   if (filter === 'across' && !r.connect) {
     list.innerHTML +=
-      '<p>This optional step fits a small model to these two maps. It temporarily treats some similar pairs as shared. It leaves your original maps and decisions alone.</p>' +
+      '<p>Fits a quick pattern model to links inside these maps without changing your notes.</p>' +
       btn('Run link model', 'model', 'graph', 'primary');
     return;
   }
@@ -700,7 +715,7 @@ function focusPicker() {
   const currentKey = mathFocus ? `${mathFocus.side}:${mathFocus.index}` : pool[0]?.key || '';
   show(
     'Focus on one neighborhood',
-    `<p>${total > 48 ? `This comparison has <strong>${total} joined topics</strong>. Explore the math works on up to 48 topics at a time. Pick any topic to explore its nearby connections without leaving this comparison.` : `Focus Explore the math on the topics near one starting point (out of ${total} joined topics).`}</p>
+    `<p>${total > 48 ? `Explore up to 48 nearby topics around one starting point (<strong>${total} joined topics</strong>).` : `Focus on the neighborhood around one starting topic (${total} joined topics).`}</p>
     ${featured.length ? `<h4>Shared &amp; well-connected topics</h4><div class="pills">${featured.map((c) => btn(`${c.name}${c.shared ? ' · shared' : ''} (${c.deg})`, 'mathFocus', '', c.shared ? 'soft small' : 'small', c.key)).join('')}</div>` : ''}
     <div class="two" style="margin-top:12px"><label>Starting topic<select id="focusSeed">${options(pool.map((c) => [c.key, `${c.name} · ${c.shared ? 'Shared' : c.side} (${c.deg} links)`]), currentKey)}</select></label>
     <label>How far out?<select id="focusHops">${options([['1', '1 step away (direct links)'], ['2', '2 steps away (recommended)'], ['3', '3 steps away (wider neighborhood)']], String(mathHops))}</select></label></div>

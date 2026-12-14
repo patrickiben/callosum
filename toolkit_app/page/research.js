@@ -93,7 +93,7 @@ function studies() {
         : '') +
       (state.questions.length
         ? `<div class="grid">${state.questions.map((r) => `<section class="panel card"><div class="between">${key({ start: 'Ready to start', park: 'Parked', drop: 'Dropped' }[r.choice] || 'Draft', 'a')}<small>Revision ${r.version}</small></div><h2>${esc(r.project || 'Untitled study')}</h2><p>${esc(r.question || r.lead)}</p><div class="row">${btn('Open draft', 'openQ', 'research', 'soft', r.id)}</div></section>`).join('')}</div>`
-        : `<div class="empty panel"><h2>What would you like to find out?</h2><p>Pick a saved idea or begin with a question of your own. Decide who needs the answer and where to share it before you settle on a method.</p>${btn('Start a question', 'newQ', 'plus', 'primary')} ${btn('See saved ideas', 'showSaved', 'saved', 'plain')}</div>`),
+        : `<div class="empty panel"><h2>What would you like to find out?</h2><p>Start from a saved idea or a new question before settling on a method.</p>${btn('Start a question', 'newQ', 'plus', 'primary')} ${btn('See saved ideas', 'showSaved', 'saved', 'plain')}</div>`),
   );
 }
 function newQ(id) {
@@ -142,8 +142,8 @@ function venue(v, i) {
 }
 function outlets() {
   counts = [];
-  return `<h2>Where does the answer belong?</h2><p>Compare journals or other manuscript outlets. Select one primary destination, then consider how to reach people who will never read the paper.</p>
- <details ${q.counts.length ? 'open' : ''}><summary>Find potential journals in your reading list</summary><p>Import an RIS, CSV or TSV search export with a journal column. Counts are per file, deduplicated by DOI or, when absent, title. Frequency alone says little about suitability.</p><label>Search export<input type="file" id="litFile" accept=".csv,.tsv,.ris,.txt"></label>${btn('Count journals', 'literature', 'list', 'soft')}
+  return `<h2>Where does the answer belong?</h2><p>Pick one primary outlet and consider ways to reach people outside journals.</p>
+ <details ${q.counts.length ? 'open' : ''}><summary>Find potential journals in your reading list</summary><p>Import an RIS, CSV, or TSV export to tally venues (deduplicated by DOI or title).</p><label>Search export<input type="file" id="litFile" accept=".csv,.tsv,.ris,.txt"></label>${btn('Count journals', 'literature', 'list', 'soft')}
  ${q.counts.map((c) => `<p>${c.date} · ${c.rows} records · ${c.duplicates} repeats · ${c.skipped} skipped</p><div class="checks">${c.journals.map((j) => btn(j.name + ' (' + j.count + ')', 'addVenue', 'plus', 'linebtn', counts.push(j.name) - 1)).join('')}</div>`).join('')}</details>
  <details><summary>Which formats fit my audience?</summary><p>For a methods audience, consider a paper and a reproducible example. To reach practitioners, compare a full report with a short decision guide. For community partners, plan a plain-language summary or a workshop where people can challenge the interpretation.</p><p>Check the official instructions, recent articles, deadlines, costs, preprint rules and permissions for every route. Record policy dates. The author chooses the outlet.</p></details>
  <div id="comparison">${comparison()}</div>${q.venues.map(venue).join('')}<div class="row">${btn('Add journal or outlet', 'addVenue', 'plus', 'soft')}${btn('Add dissemination channel', 'addVenue', 'share', '', 'share')}</div>
@@ -173,7 +173,7 @@ function draft() {
       ],
       q.choice,
     )}</select></label>${fields('author decision')}
- <p>Save a version after making your choice. If the plan changes later, confirm the decision again. A completed record creates a research plan. The author still reviews scientific fit.</p><div id="gaps"></div>`,
+ <p>Save after choosing; editing upstream fields clears the decision until re-confirmed.</p><div id="gaps"></div>`,
   ];
   view(
     'research',
