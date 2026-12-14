@@ -4,7 +4,7 @@ The browser edition processes selected material locally. Loading the hosted demo
 
 ## What stays on the device
 
-The file edition uses IndexedDB with a localStorage fallback. Its workspace includes imported copies, historical notes, comparisons, saved ideas, forecasts and research drafts. Browser storage is neither a backup nor an encrypted vault. Archiving a map only hides it. Use the same file in one tab at a time and keep your original notes. If saving fails, the app stops accepting work in that tab. Read the message before reloading. An unsaved change may be lost.
+The file edition uses IndexedDB with a localStorage fallback. Its workspace includes imported copies, historical notes, comparisons, saved ideas, forecasts and research drafts. Browser storage is neither a backup nor an encrypted vault. Archiving a map only hides it. Use **On this device → Download backup** to save a SHA-256-checksummed `callosum-workspace/1` JSON snapshot that can be restored atomically into another browser or updated HTML build (corrupted or modified backups are rejected on restore). Use the same file in one tab at a time and keep your original notes. If saving fails, the app stops accepting work in that tab. Read the message before reloading. An unsaved change may be lost.
 
 Site storage can be shared by pages on the same origin. A folder-specific key separates workspaces operationally, without providing access control. Clearing browser data may erase other work too. Review your browser’s storage settings and keep independent copies before clearing anything.
 

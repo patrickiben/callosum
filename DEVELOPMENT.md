@@ -1,6 +1,6 @@
 # Building and testing Callosum
 
-To use the application, double-click [docs/Callosum.html](docs/Callosum.html). The steps below are for contributors.
+To use the application, [download Callosum.html](https://github.com/patrickiben/callosum/releases/latest/download/Callosum.html) and double-click it, or open the [live demo](https://patrickiben.github.io/callosum/). The steps below are for contributors.
 
 ## Rebuild
 
@@ -18,7 +18,7 @@ python3 -IB build.py --runtime pyodide-0.29.3.tgz --output rebuilt.html
 python3 -IB build.py --runtime pyodide-0.29.3.tgz --check
 ```
 
-The default build replaces the generated file. Commit it with any changes to its inputs. The check compares bytes. The builder reads a fixed list of modules and resources. It never crawls a user workspace. The original archive is embedded unchanged. Its member offsets are resolved during packaging to avoid relying on a particular gzip compressor or timestamp. This reproduces the application from source and a prebuilt runtime. It does not rebuild CPython or the WebAssembly toolchain.
+The default build writes `docs/Callosum.html` locally (git-ignored so 8 MB binary builds do not bloat Git history). GitHub Actions builds and verifies `docs/Callosum.html` automatically in [checks.yml](.github/workflows/checks.yml), deploys it to GitHub Pages in [pages.yml](.github/workflows/pages.yml), and attaches `Callosum.html` + `SHA256SUMS.txt` on tagged releases in [release.yml](.github/workflows/release.yml). The check compares bytes. The builder reads a fixed list of modules and resources. It never crawls a user workspace. The original archive is embedded unchanged. Its member offsets are resolved during packaging to avoid relying on a particular gzip compressor or timestamp. This reproduces the application from source and a prebuilt runtime. It does not rebuild CPython or the WebAssembly toolchain.
 
 ## Source layout
 
@@ -80,4 +80,4 @@ The same file detects whether it was opened from disk or served over HTTP. The h
 python3 -m http.server --bind 127.0.0.1 --directory docs 8000
 ```
 
-Open [the local demo](http://127.0.0.1:8000/). For GitHub Pages, use [Deploy from a branch](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) and select main with /docs. The repository links assume patrickiben/callosum. Update them if the owner or repository changes. The [checks workflow](.github/workflows/checks.yml) has read-only permissions and performs no deployment.
+Open [the local demo](http://127.0.0.1:8000/) (after running `python3 -IB build.py` locally). For GitHub Pages, set **Settings → Pages → Source** to **GitHub Actions** so [pages.yml](.github/workflows/pages.yml) builds and deploys `docs/` cleanly on every push to `main` without tracking `docs/Callosum.html` in Git. Tagging a release (`v*`) triggers [release.yml](.github/workflows/release.yml) to publish `Callosum.html` and `SHA256SUMS.txt`. The repository links assume patrickiben/callosum. Update them if the owner or repository changes. The [checks workflow](.github/workflows/checks.yml) has read-only permissions and performs no deployment.

@@ -501,13 +501,25 @@ class Studio:
                 import lenses
 
                 home, a, b = self.pair(data)
+                focus = data.get("focus")
+                hops = data.get("hops", 2)
+                strip_links = data.get("strip_links", True)
 
                 def verify():
                     self.verify_inputs(home, data["file"], a, b)
 
                 verify()
                 try:
-                    result = lenses.study(home, data["file"], a, b, ENGINE)
+                    result = lenses.study(
+                        home,
+                        data["file"],
+                        a,
+                        b,
+                        ENGINE,
+                        focus=focus,
+                        hops=hops,
+                        strip_links=strip_links,
+                    )
                 except SystemExit as e:
                     raise ValueError("Cannot read this map. Refresh first.") from e
                 verify()

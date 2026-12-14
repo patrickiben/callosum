@@ -1675,3 +1675,113 @@ caption {
 
 #demo {padding: .55rem 1rem; text-align:center; color:#fff; background:#322879; font: 500 14px/1.5 system-ui}
 #demo a {color:inherit; text-decoration:underline; font-weight:700}
+
+.sender { --color: #d97706; }
+.neutral { --color: #64748b; }
+.receiver { --color: #0e7490; }
+body.dark .sender { --color: #f59e0b; }
+body.dark .neutral { --color: #94a3b8; }
+body.dark .receiver { --color: #38bdf8; }
+.plothead .clearspill {
+  pointer-events: auto;
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 0.78rem;
+}
+.mathbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  font-size: 0.86rem;
+}
+.mathbar .row {
+  gap: 6px;
+}
+.togglechk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 550;
+  color: var(--ink);
+  cursor: pointer;
+}
+.spillviz {
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--paper);
+  padding: 12px 14px;
+  margin: 12px 0 14px;
+}
+.spillviz-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.spillviz svg.spillmap {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dots) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+.spillviz .snode {
+  cursor: pointer;
+}
+.spillviz .snode:focus-visible {
+  outline: 2px solid var(--p);
+}
+.spillviz .slbl {
+  font: 550 11px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  fill: var(--ink);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.spillviz .sstat {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spillviz .flow-edge {
+    stroke-dasharray: 6 5;
+    animation: spillFlow 1.15s linear infinite;
+  }
+  @keyframes spillFlow {
+    to {
+      stroke-dashoffset: -22;
+    }
+  }
+}
+.prefbox {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+}
+.prefbox h3 {
+  margin-bottom: 6px;
+  font-size: 0.98rem;
+}
+.prefbox p {
+  margin: 4px 0 10px;
+  font-size: 0.88rem;
+}

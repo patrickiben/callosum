@@ -316,8 +316,8 @@ function savedView() {
       btn('Review forecasts', 'forecasts', 'graph') + btn('Explore maps', 'explore', 'explore', 'primary'),
     ) +
       (!state.saved.length
-        ? `<div class="panel empty"><h2>Keep a promising connection here</h2><p>Pick a pair in Explore and save it. You can add a plan, share it or start a research question.</p>${btn('Explore maps', 'explore', 'arrow', 'soft')}</div>`
-        : `<div class="grid">${state.saved.map((c) => `<section class="panel card"><div class="between">${key(c.date.slice(0, 10), 'b')}${forecast(c.id) ? '<small>' + esc(forecast(c.id).outcome || 'Follow up by ' + forecast(c.id).due) + '</small>' : ''}</div><h2>${esc(pairName(c))}</h2><p>${esc(c.note || c.why)}</p><div class="row">${btn('Open idea', 'plan', 'edit', 'soft', c.id)}${btn('Research', 'fromPair', 'research', 'plain', c.id)}</div></section>`).join('')}</div>`),
+        ? `<div class="panel empty"><h2>Keep a promising connection here</h2><p>Pick a pair in Explore and save it. You can add a plan, share it or track a 14-day first step.</p>${btn('Explore maps', 'explore', 'arrow', 'soft')}</div>`
+        : `<div class="grid">${state.saved.map((c) => `<section class="panel card"><div class="between">${key(c.date.slice(0, 10), 'b')}${forecast(c.id) ? '<small>' + esc(forecast(c.id).outcome || 'Follow up by ' + forecast(c.id).due) + '</small>' : ''}</div><h2>${esc(pairName(c))}</h2><p>${esc(c.note || c.why)}</p><div class="row">${btn('Open idea', 'plan', 'edit', 'soft', c.id)}${researchEnabled() ? btn('Research', 'fromPair', 'research', 'plain', c.id) : ''}</div></section>`).join('')}</div>`),
   );
 }
 function plan(id) {
@@ -327,7 +327,7 @@ function plan(id) {
   show(
     pairName(c),
     `<p>${esc(c.brains.map(bname).join(' · '))}</p><p class="reason">${esc(c.why)}</p><label>What could we try together?<textarea id="planText" rows="5" placeholder="Write one concrete step, who will do it and when.">${esc(c.note)}</textarea></label>
- <div class="row">${btn('Save plan', 'savePlan', 'tick', 'primary')}${btn('Download plan', 'planFile', 'download')}${btn('Start research', 'fromPair', 'research', 'plain', id)}</div>
+ <div class="row">${btn('Save plan', 'savePlan', 'tick', 'primary')}${btn('Download plan', 'planFile', 'download')}${researchEnabled() ? btn('Start research', 'fromPair', 'research', 'plain', id) : btn('Enable Research mode', 'enableResearch', 'research', 'plain small', id)}</div>
  <details ${f ? 'open' : ''}><summary>${f ? 'Follow up on our prediction' : 'Optional · make a prediction'}</summary><p>Will we complete the first step together by the end of ${f ? esc(f.due) : 'the next 14 days'}?</p>
  ${
    f

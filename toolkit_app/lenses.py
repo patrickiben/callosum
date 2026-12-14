@@ -180,16 +180,47 @@ def spill(n, arrows, alpha=0.6, reverse=False):
     )
 
 
-def study(home, file, a, b, engine):
-    g, _, _ = lab._join_notes(home, file)
+def _neighborhood(adj, names, seed, hops=2, limit=48):
+    """Deterministic BFS neighborhood up to `hops` around `seed`, capped at `limit` topics."""
+    visited = {seed}
+    selected = [seed]
+    frontier = [seed]
+    total_reachable = 1
+    for _ in range(hops):
+        layer = set()
+        for u in frontier:
+            for v in adj[u]:
+                if v not in visited:
+                    layer.add(v)
+        if not layer:
+            break
+        ordered = sorted(layer, key=lambda v: (-len(adj[v]), names[v].casefold(), v))
+        visited.update(ordered)
+        total_reachable += len(ordered)
+        if len(selected) < limit:
+            selected.extend(ordered[: limit - len(selected)])
+        frontier = ordered
+    selected_sorted = sorted(selected)
+    return selected_sorted, total_reachable, total_reachable > limit
+
+
+def study(home, file, a, b, engine, focus=None, hops=2, strip_links=True):
+    if type(strip_links) is not bool:
+        raise ValueError("Choose whether to exclude link names from wording.")
+    if type(hops) is not int or not 1 <= hops <= 3:
+        raise ValueError("Choose between 1 and 3 steps out.")
+    g, an, bn = lab._join_notes(home, file)
     if (g["a"]["root"], g["b"]["root"]) != (str(a), str(b)):
         raise ValueError("Reopen this comparison.")
+    ai = {k: i for i, k in enumerate(an)}
+    bi = {k: i for i, k in enumerate(bn)}
     match = {
         x["b"]: x["a"] for x in g["matches"] if x["a"].startswith("note:") and x["b"].startswith("note:")
     }
     ids = {}
     names = []
     groups = []
+    node_refs = []
     for side in ("a", "b"):
         for key, node in g[side]["nodes"].items():
             if node["kind"] != "note":
@@ -198,44 +229,90 @@ def study(home, file, a, b, engine):
                 j = ids["a", match[key]]
                 ids[side, key] = j
                 groups[j] = "shared"
+                node_refs[j]["b"] = bi[key]
             else:
                 ids[side, key] = len(names)
                 names.append(node.get("title_field") or node["label"])
                 groups.append(side)
-    n = len(names)
-    if n > 48:
-        raise ValueError(
-            f"This comparison has {n} joined topics. The full loop and permutation analysis is limited to 48. Share smaller selections and compare their copies to explore them. No topics were silently dropped."
-        )
-    if n < 2:
-        raise ValueError("Add another distinct topic to compare patterns.")
-    adj = {i: set() for i in range(n)}
-    arrows = set()
+                node_refs.append({"a": ai[key] if side == "a" else None, "b": bi[key] if side == "b" else None})
+    total_n = len(names)
+    full_adj = {i: set() for i in range(total_n)}
+    full_arrows = set()
     for side in ("a", "b"):
         for u, v, kind in g[side]["edges"]:
             if kind != "links_to" or (side, u) not in ids or (side, v) not in ids:
                 continue
             i, j = ids[side, u], ids[side, v]
             if i != j:
-                arrows.add((i, j))
-    undirected = {(min(i, j), max(i, j)) for i, j in arrows}
+                full_arrows.add((i, j))
+    full_undirected = {(min(i, j), max(i, j)) for i, j in full_arrows}
     for u, v in g.get("links", []):
         if ("a", u) in ids and ("b", v) in ids:
             i, j = ids["a", u], ids["b", v]
             if i != j:
-                undirected.add((min(i, j), max(i, j)))
+                full_undirected.add((min(i, j), max(i, j)))
+    for i, j in full_undirected:
+        full_adj[i].add(j)
+        full_adj[j].add(i)
+
+    if focus is not None:
+        if not isinstance(focus, dict) or focus.get("side") not in ("a", "b") or type(focus.get("index")) is not int:
+            raise ValueError("Choose a valid topic to focus on.")
+        side = focus["side"]
+        keys = an if side == "a" else bn
+        idx = focus["index"]
+        if not 0 <= idx < len(keys) or (side, keys[idx]) not in ids:
+            raise ValueError("That topic is not in this comparison.")
+        seed = ids[side, keys[idx]]
+        selected, reach, truncated = _neighborhood(full_adj, names, seed, hops=hops, limit=48)
+        if len(selected) < 2:
+            raise ValueError(
+                f"Only one topic is within {hops} {'step' if hops == 1 else 'steps'} of “{names[seed]}”. Pick a connected topic to focus on."
+            )
+        remap = {old: new for new, old in enumerate(selected)}
+        scope = dict(
+            kind="neighborhood",
+            seed=names[seed],
+            seed_index=remap[seed],
+            focus=dict(side=side, index=idx),
+            hops=hops,
+            included=len(selected),
+            total=total_n,
+            reachable=reach,
+            truncated=truncated,
+        )
+    else:
+        if total_n > 48:
+            raise ValueError(
+                f"This comparison has {total_n} joined topics. The full loop and permutation analysis is limited to 48. Pick a topic to focus on nearby connections (up to 48 topics), or share smaller selections. No topics were silently dropped."
+            )
+        if total_n < 2:
+            raise ValueError("Add another distinct topic to compare patterns.")
+        selected = list(range(total_n))
+        remap = {i: i for i in selected}
+        scope = dict(kind="full", included=total_n, total=total_n, truncated=False)
+
+    n = len(selected)
+    names = [names[i] for i in selected]
+    groups = [groups[i] for i in selected]
+    node_refs = [node_refs[i] for i in selected]
+    arrows = {(remap[i], remap[j]) for i, j in full_arrows if i in remap and j in remap}
+    undirected = {(min(remap[i], remap[j]), max(remap[i], remap[j])) for i, j in full_undirected if i in remap and j in remap}
+    adj = {i: set() for i in range(n)}
     for i, j in undirected:
         adj[i].add(j)
         adj[j].add(i)
+
     cb, bl = vs.load(engine)
     docs, indices = [], []
     for side, root in [("a", a), ("b", b)]:
-        keys, _, tokens = vs.note_docs(cb, bl, root)
+        keys, _, tokens = vs.note_docs(cb, bl, root, strip_links=strip_links)
         indices.extend(ids[side, k] for k in keys)
         docs.extend(tokens)
-    vectors = [Counter() for _ in names]
+    full_vectors = [Counter() for _ in range(total_n)]
     for i, vec in zip(indices, bl.tfidf(docs)[1]):
-        vectors[i].update(vec)
+        full_vectors[i].update(vec)
+    vectors = [full_vectors[i] for i in selected]
     for vec in vectors:
         norm = math.sqrt(sum(c * c for c in vec.values()))
         if norm:
@@ -266,6 +343,9 @@ def study(home, file, a, b, engine):
     return dict(
         names=names,
         groups=groups,
+        node_refs=node_refs,
+        scope=scope,
+        strip_links=strip_links,
         arrows=sorted(arrows),
         edges=sorted(undirected),
         raw=raw,

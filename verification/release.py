@@ -101,6 +101,33 @@ def mathematical_controls():
             else:
                 assert n in (2, 48) and len(d["pairs"]) == math.comb(n, 2)
                 assert d["scenarios"] == {} and d["bic"] is None
+                assert d["scope"]["kind"] == "full" and d["strip_links"] is True
+    # Subgraph 2-hop neighborhood focus on a 60-topic comparison (>48) + wikilink strip toggle.
+    with tempfile.TemporaryDirectory() as folder:
+        app = studio.Studio(folder)
+        na = [{"title": "Hub", "body": " ".join(f"[[A{i}]]" for i in range(1, 10))}] + [
+            {"title": f"A{i}", "body": f"[[A{i+1}]]" if i < 29 else "end"} for i in range(1, 30)
+        ]
+        nb = [{"title": "Hub", "body": " ".join(f"[[B{i}]]" for i in range(1, 10))}] + [
+            {"title": f"B{i}", "body": f"[[B{i+1}]]" if i < 30 else "end"} for i in range(1, 31)
+        ]
+        a = app.create("BigA", na)
+        b = app.create("BigB", nb)
+        pair = {"a": a["id"], "b": b["id"]}
+        res = app.action("analyze", pair, None)
+        hub_idx = next(i for i, node in enumerate(res["a"]["nodes"]) if node.get("l") == "Hub")
+        sub = app.action("methods", dict(pair, file=res["file"], focus={"side": "a", "index": hub_idx}, hops=2), None)
+        assert sub["scope"]["kind"] == "neighborhood" and sub["scope"]["seed"] == "Hub"
+        assert 2 <= sub["scope"]["included"] <= 48 and sub["scope"]["total"] == 60
+        ex_a, ex_b = app.action("example", {}, None)
+        ep = {"a": ex_a["id"], "b": ex_b["id"]}
+        er = app.action("analyze", ep, None)
+        clean_m = app.action("methods", dict(ep, file=er["file"], strip_links=True), None)
+        raw_m = app.action("methods", dict(ep, file=er["file"], strip_links=False), None)
+        i_s, i_n = clean_m["names"].index("Stargazing"), clean_m["names"].index("Night skies")
+        c_pair = next(x for x in clean_m["pairs"] if {x[0], x[1]} == {i_s, i_n})
+        r_pair = next(x for x in raw_m["pairs"] if {x[0], x[1]} == {i_s, i_n})
+        assert c_pair[3] < r_pair[3]
     assert not crossfield_bridge.selftest()
     assert not crossfield_baseline.selftest()
     assert crossfield_blend.selftest()

@@ -46,7 +46,7 @@ def load(home):
     return cb, bl
 
 
-def note_docs(cb, bl, root):
+def note_docs(cb, bl, root, strip_links=False):
     """Each note's id, title, and tokens, built as crossfield_baseline.run() builds a vault note's document."""
     root = str(root)
     vnodes, _, _ = cb.build_vault(root)
@@ -65,9 +65,12 @@ def note_docs(cb, bl, root):
         with open(paths[nid], encoding="utf-8", errors="replace") as f:
             raw = f.read()
         _, body = cb.split_frontmatter(raw)
+        body = cb.FENCE_RE.sub(" ", body)
+        if strip_links:
+            body = cb.WIKI_RE.sub(" ", body)
         title = vnodes[nid].get("title_field") or vnodes[nid]["label"]
         titles.append(title)
-        docs.append(bl.tokens(title + "\n" + cb.FENCE_RE.sub(" ", body)))
+        docs.append(bl.tokens(title + "\n" + body))
     return notes, titles, docs
 
 

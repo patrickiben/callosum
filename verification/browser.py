@@ -79,6 +79,12 @@ def exercise(browser, output=None, hosted=False):
         button("example").click()
         button("math").wait_for()
         assert page.evaluate("[result.glue.length, result.scored.length, result.similar.candidates.length]") == [3, 29, 4]
+        # Default nav stays focused: Research tab is hidden until enabled.
+        assert page.locator('nav [data-go="research"]').count() == 0
+        # Toggle directed arrows on the comparison graph.
+        button("toggleArrows").click()
+        assert button("toggleArrows").get_attribute("aria-pressed") == "true"
+        button("toggleArrows").click()
         shot("compare")
         button("math").click()
         button("saveMath").wait_for()
@@ -87,6 +93,12 @@ def exercise(browser, output=None, hosted=False):
             button("saveMath").click()
         data = json.loads(saved.value.path().read_bytes())
         check_export(data)
+        assert data["strip_links"] is True and data["scope"]["kind"] == "full"
+        # Toggle [[link]] inclusion and verify wording scores respond.
+        page.locator("#stripLinksToggle").uncheck()
+        page.wait_for_function("study && study.strip_links === false")
+        page.locator("#stripLinksToggle").check()
+        page.wait_for_function("study && study.strip_links === true")
         if output:
             saved.value.save_as(output / "calculations.json")
         print(browser.browser_type.name, browser.version, "demo" if hosted else "file",
@@ -96,14 +108,48 @@ def exercise(browser, output=None, hosted=False):
         page.locator("dialog .reading p").filter(has_text="Pairwise RMS").wait_for()
         shot("loops")
         page.locator('[data-act="mathTab"][data-id="spread"]').click()
+        page.locator(".spillviz svg line").first.wait_for()
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator("dialog").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-        page.keyboard.press("Escape")
         page.set_viewport_size({"width": 1360, "height": 900})
+        # Apply spillover overlay directly onto the main comparison canvas, then clear it.
+        button("applySpill").click()
+        page.locator(".plothead .clearspill").wait_for()
+        page.locator(".plothead .clearspill").click()
+        # One-click 2-hop Subgraph Lens from a selected topic.
+        page.locator('[data-act="detail"][data-id="0"]').click()
+        button("mathFocus").click()
+        page.wait_for_function("study?.scope?.kind === 'neighborhood'")
+        assert page.evaluate("study.scope.included < study.scope.total && study.scope.included >= 2")
+        button("mathWhole").click()
+        page.wait_for_function("study?.scope?.kind === 'full'")
+        page.keyboard.press("Escape")
         page.locator('[data-act="mode"][data-id="across"]').click()
         button("model").click()
         page.wait_for_function("result?.connect?.items?.length === 49")
+        # Workspace backup + Research mode toggle inside On this device.
+        button("privacy").click()
+        with page.expect_download() as backup_dl:
+            button("backupWorkspace").click()
+        backup_path = backup_dl.value.path()
+        backup_obj = json.loads(backup_path.read_text(encoding="utf-8"))
+        assert backup_obj["format"] == "callosum-workspace/1" and len(backup_obj["sha256"]) == 64
+        # Corrupt backup must be rejected cleanly without breaking the session.
+        bad_path = backup_path.with_name("bad-backup.json")
+        bad_obj = dict(backup_obj, sha256="0" * 64)
+        bad_path.write_text(json.dumps(bad_obj), encoding="utf-8")
+        page.locator("#restoreFile").set_input_files(str(bad_path))
+        button("confirmRestore").click()
+        page.locator("dialog .err").filter(has_text="incomplete or changed").wait_for()
+        # Valid backup restores cleanly.
+        page.locator("#restoreFile").set_input_files(str(backup_path))
+        button("confirmRestore").click()
+        page.locator("h1").filter(has_text="My maps").wait_for()
+        button("privacy").click()
+        page.locator("#researchToggle").check()
+        page.keyboard.press("Escape")
+        page.locator('nav [data-go="research"]').wait_for()
         page.locator('nav [data-go="research"]').click()
         button("newQ").click()
         page.locator("#project").fill("Example study")
@@ -120,7 +166,7 @@ def exercise(browser, output=None, hosted=False):
         button("privacy").wait_for()
         assert page.evaluate("[state.brains.length,state.questions.length]") == ([0, 0] if hosted else [2, 1])
         assert not errors, errors
-        print("Link model, mobile layout, research export, reload and request checks passed", flush=True)
+        print("Subgraph lens, spillover graph, arrows, backup/restore, Research toggle, link model, mobile and reload checks passed", flush=True)
     except Exception:
         print("Stopped at", page.url[:160], page.locator("body").inner_text()[:850], errors, flush=True)
         raise

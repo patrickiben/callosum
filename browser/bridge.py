@@ -1,4 +1,4 @@
-import os, sys, json, runpy, io, contextlib, subprocess, traceback, base64, shutil
+import os, sys, json, runpy, io, contextlib, subprocess, traceback, base64, shutil, hashlib
 from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path[:0]=['/app/toolkit_app','/app/crossfield']
@@ -36,21 +36,74 @@ subprocess.run=embedded
 import studio
 store=Path('/work')
 store.mkdir(exist_ok=True)
-def restore(place,entries):
+def restore(place,entries,max_bytes=50_000_000):
+    if not isinstance(entries,dict) or len(entries)>20000:raise ValueError('Invalid backup entries.')
+    total=0
     for name,data in entries.items():
+        if not isinstance(name,str) or not name or name.startswith('/'):raise ValueError('Invalid workspace path.')
         p=place/name
-        if not name or p.resolve()!=p or place not in p.parents:raise ValueError('Invalid workspace path.')
+        if p.resolve()!=p or place not in p.parents:raise ValueError('Invalid workspace path.')
         p.parent.mkdir(parents=True,exist_ok=True)
         if data is None:p.mkdir(exist_ok=True)
-        else:p.write_bytes(base64.b64decode(data,validate=True))
+        else:
+            if not isinstance(data,str):raise ValueError('Invalid file data in backup.')
+            raw=base64.b64decode(data,validate=True)
+            total+=len(raw)
+            if total>max_bytes:raise ValueError('Backup exceeds the 50 MB restore limit.')
+            p.write_bytes(raw)
+def snapshot_dict():
+    return {p.relative_to(store).as_posix():None if p.is_dir() else base64.b64encode(p.read_bytes()).decode() for p in sorted(store.rglob('*'))}
 def snapshot():
-    return json.dumps({p.relative_to(store).as_posix():None if p.is_dir() else base64.b64encode(p.read_bytes()).decode() for p in sorted(store.rglob('*'))},separators=(',',':'))
+    return json.dumps(snapshot_dict(),separators=(',',':'))
+def entries_sha256(entries):
+    return hashlib.sha256(json.dumps(entries,sort_keys=True,separators=(',',':')).encode('utf-8')).hexdigest()
 def setup(saved):
     global app
     restore(store,json.loads(saved))
     app=studio.Studio(store)
+def restore_workspace(payload):
+    global app
+    if not isinstance(payload,dict) or payload.get('format')!='callosum-workspace/1':
+        raise ValueError('Choose a Callosum workspace backup file.')
+    entries=payload.get('entries')
+    if not isinstance(entries,dict):raise ValueError('Backup is missing workspace entries.')
+    if payload.get('sha256')!=entries_sha256(entries):
+        raise ValueError('This backup file looks incomplete or changed, so nothing was replaced.')
+    staging=Path('/work_staging')
+    prev=Path('/work_prev')
+    if staging.exists():shutil.rmtree(staging)
+    if prev.exists():shutil.rmtree(prev)
+    staging.mkdir(mode=0o700)
+    try:
+        restore(staging,entries)
+        candidate=studio.Studio(staging)
+        candidate.state()
+    except Exception:
+        if staging.exists():shutil.rmtree(staging)
+        raise
+    try:
+        store.rename(prev)
+        staging.rename(store)
+        app=studio.Studio(store)
+        st=app.state()
+    except Exception:
+        if store.exists():shutil.rmtree(store)
+        if prev.exists():prev.rename(store)
+        app=studio.Studio(store)
+        raise
+    finally:
+        if prev.exists():shutil.rmtree(prev)
+    return st
 def request(op,body):
     try:
+        if op=='__backup':
+            entries=snapshot_dict()
+            st=app.state()
+            return json.dumps(dict(format='callosum-workspace/1',sha256=entries_sha256(entries),
+                summary=dict(maps=len(st['brains']),archived=len(st['archived']),saved=len(st['saved']),questions=len(st['questions'])),
+                entries=entries),allow_nan=False,ensure_ascii=False)
+        if op=='__restore':
+            return json.dumps(restore_workspace(json.loads(body)),allow_nan=False,ensure_ascii=False)
         value=app.action(op,json.loads(body),None)
         return json.dumps(value,allow_nan=False,ensure_ascii=False)
     except (Exception,SystemExit) as e:

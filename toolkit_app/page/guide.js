@@ -25,6 +25,37 @@ function plainReason(k, x, extra) {
 function mathSwitch() {
   return `<div class="how"><span>How much detail?</span><div class="switch">${btn('Walk me through it', 'level', '', overview ? 'active' : '', 'guide', `aria-pressed="${overview}"`)}${btn('Show the math', 'level', '', overview ? '' : 'active', 'math', `aria-pressed="${!overview}"`)}</div></div>`;
 }
+function mathBar() {
+  const sc = study?.scope || { kind: 'full', included: study.names.length, total: study.names.length };
+  const stepWord = sc.hops === 1 ? 'step' : 'steps';
+  const scopeText =
+    sc.kind === 'neighborhood'
+      ? `<strong>Around “${esc(sc.seed)}”</strong> · ${sc.included} of ${sc.total} topics (${sc.hops} ${stepWord} out${sc.truncated ? ', up to 48' : ''})`
+      : `<strong>Whole map</strong> · ${sc.included} topics`;
+  const scopeBtns =
+    sc.kind === 'neighborhood'
+      ? btn('Change topic', 'openFocus', 'focus', 'plain small') +
+        (sc.total <= 48 ? btn('Whole map', 'mathWhole', '', 'plain small') : '')
+      : btn('Focus on one topic', 'openFocus', 'focus', 'plain small');
+  const stripToggle =
+    mathTab !== 'spread'
+      ? `<label class="togglechk"><input type="checkbox" id="stripLinksToggle" ${study.strip_links ? 'checked' : ''}><span>Ignore link names in wording</span></label>`
+      : '';
+  return `<div class="mathbar"><div class="row"><span>${scopeText}</span>${scopeBtns}</div>${stripToggle}</div>`;
+}
+function wireMathBar() {
+  const el = $('#stripLinksToggle');
+  if (el) {
+    el.onchange = async () => {
+      if (busy) {
+        el.checked = !!study?.strip_links;
+        return;
+      }
+      stripLinks = el.checked;
+      await runMath({ keepTab: true });
+    };
+  }
+}
 const words = {
   lenses: [
     [
@@ -127,11 +158,12 @@ function mathView() {
   }[tab];
   show(
     'Explore the math',
-    `${controls}<div class="lesson"><h3>${question}</h3><p>${preface}</p><div id="walk"></div></div>
- <details><summary>Which topics did we use?</summary><p>We counted each match once. That leaves ${countText(d.names.length, 'topic', 'topics')} and ${countText(d.pairs.length, 'possible pair', 'possible pairs')}. Tags and links to missing notes are left out. Topic links can appear in the note text, so the two views can overlap.</p></details>
+    `${controls}${mathBar()}<div class="lesson"><h3>${question}</h3><p>${preface}</p><div id="walk"></div></div>
+ <details><summary>Which topics did we use?</summary><p>We counted each match once. That leaves ${countText(d.names.length, 'topic', 'topics')} and ${countText(d.pairs.length, 'possible pair', 'possible pairs')}. Tags and links to missing notes are left out. ${d.strip_links ? 'Link names are left out of note wording so links don’t raise the wording score.' : 'Link names are included in wording, so the two views can overlap.'}</p></details>
  <div class="row">${btn('Download calculations', 'saveMath', 'download', 'plain')}<small>Includes topic names and links</small></div>`,
     true,
   );
+  wireMathBar();
   if (tab === 'lenses') walkPairs();
   else if (tab === 'shape') walkLoops();
   else walkSpread();
@@ -300,13 +332,22 @@ function walkSpread() {
    ],
    direction,
  )}</select></label></div>
- <div id="routing"></div><div id="spill" aria-live="polite"></div>`;
+ <div id="spillGraph"></div><div id="routing"></div><div id="spill" aria-live="polite"></div>`;
   function update() {
     const scene = d.scenarios[alpha][+direction],
       order = d.names.map((_, i) => i).sort((a, b) => scene.net[b] - scene.net[a]);
     const links = direction === '0' ? d.arrows : d.arrows.map(([u, v]) => [v, u]);
     const out = (i) => links.filter(([a, b]) => a === i).map(([a, b]) => b);
-    if (sender === -1) sender = order.find((i) => out(i).length);
+    if (sender === -1 || sender >= d.names.length) sender = order.find((i) => out(i).length) ?? order[0];
+    renderSpillGraph($('#spillGraph'), d, scene, {
+      focusNode: sender,
+      cascade: true,
+      technical: false,
+      onPick: (idx) => {
+        sender = idx;
+        update();
+      },
+    });
     const next = out(sender),
       share = (100 * Number(alpha)) / next.length;
     const chances = new Map();

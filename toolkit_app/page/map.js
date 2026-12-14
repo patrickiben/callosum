@@ -22,14 +22,17 @@ function graph(nodes, edges, click) {
     drag,
     visible = [],
     shown = [],
-    pinned;
+    pinned,
+    showArrows = !split && nodes.length < 60,
+    spill = null;
   const sectors = { a: [], b: [], ab: [] };
   nodes.forEach((n) => {
     n.degree = 0;
     byid.set(n.id, n);
     n.near = new Set();
   });
-  for (const [u, v] of edges) {
+  for (const edge of edges) {
+    const [u, v] = edge;
     const a = byid.get(u),
       b = byid.get(v);
     if (a && b) {
@@ -84,7 +87,8 @@ function graph(nodes, edges, click) {
           a.fy += y * f;
           b.fy -= y * f;
         }
-      for (const [u, v] of shown) {
+      for (const edge of shown) {
+        const [u, v] = edge;
         const a = byid.get(u),
           b = byid.get(v),
           x = a.x - b.x,
@@ -114,23 +118,40 @@ function graph(nodes, edges, click) {
       paper = dark ? '#172331' : '#ffffff';
     ctx.clearRect(0, 0, w, h);
     const hi = new Set(hover ? [hover, ...byid.get(hover).near] : focus);
+    const spillMax = spill ? Math.max(1, ...[...spill.map.values()].map(Math.abs)) : 1;
+    const nodeColor = (v) => {
+      if (!spill) return colors[v.c];
+      if (!spill.map.has(v.id)) return dark ? '#475569' : '#cbd5e1';
+      const net = spill.map.get(v.id);
+      if (net > 0.5) return dark ? '#f59e0b' : '#d97706';
+      if (net < -0.5) return dark ? '#38bdf8' : '#0e7490';
+      return dark ? '#94a3b8' : '#64748b';
+    };
     for (const n of visible) {
       n.px = w / 2 + (n.x - w / 2) * k + dx;
       n.py = h / 2 + (n.y - h / 2) * k + dy;
-      n.radius = Math.min(11, 5 + 1.55 * Math.sqrt(n.degree)) * (nodes.length > 70 ? 0.68 : 1);
+      const baseR = Math.min(11, 5 + 1.55 * Math.sqrt(n.degree)) * (nodes.length > 70 ? 0.68 : 1);
+      n.radius =
+        spill && spill.map.has(n.id)
+          ? baseR * (0.85 + 0.55 * Math.min(1, Math.abs(spill.map.get(n.id)) / spillMax))
+          : baseR;
     }
-    for (const [u, v] of shown) {
+    const drawArrows = showArrows || !!spill;
+    for (const edge of shown) {
+      const [rawU, rawV, directed = true] = edge;
+      const u = spill?.reversed && directed ? rawV : rawU;
+      const v = spill?.reversed && directed ? rawU : rawV;
       const a = byid.get(u),
         b = byid.get(v),
         on = hi.has(u) && hi.has(v);
-      ctx.strokeStyle = on ? colors[a.c] : dark ? '#8295bb' : '#8292b5';
-      ctx.globalAlpha = on ? 0.94 : hi.size ? 0.24 : 0.56;
+      ctx.strokeStyle = on ? nodeColor(a) : dark ? '#8295bb' : '#8292b5';
+      ctx.globalAlpha = on ? 0.94 : hi.size ? 0.24 : spill ? 0.62 : 0.56;
       ctx.lineWidth = on ? 2.6 : 1.3;
       ctx.beginPath();
       ctx.moveTo(a.px, a.py);
       ctx.lineTo(b.px, b.py);
       ctx.stroke();
-      if (!split && nodes.length < 60) {
+      if (drawArrows && directed && nodes.length < 180) {
         const t = Math.atan2(b.py - a.py, b.px - a.px),
           x = b.px - (b.radius + 4) * Math.cos(t),
           y = b.py - (b.radius + 4) * Math.sin(t);
@@ -146,12 +167,13 @@ function graph(nodes, edges, click) {
     const boxes = [];
     for (const v of visible) {
       const on = hi.has(v.id),
-        r = v.radius;
-      ctx.globalAlpha = hi.size && !on ? 0.67 : 1;
-      ctx.fillStyle = colors[v.c];
-      if (on || v.c === 'ab') {
+        r = v.radius,
+        inSpill = !spill || spill.map.has(v.id);
+      ctx.globalAlpha = (hi.size && !on) || !inSpill ? 0.48 : 1;
+      ctx.fillStyle = nodeColor(v);
+      if (on || v.c === 'ab' || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45)) {
         ctx.save();
-        ctx.globalAlpha = 0.14;
+        ctx.globalAlpha = 0.16;
         ctx.beginPath();
         ctx.arc(v.px, v.py, r + 7, 0, 7);
         ctx.fill();
@@ -261,13 +283,23 @@ function graph(nodes, edges, click) {
       if (ids.some((id) => !visible.find((n) => id === n.id))) layout();
       else draw();
     },
+    setArrows: (v) => {
+      showArrows = !!v;
+      draw();
+    },
+    setSpill: (s) => {
+      spill = s;
+      draw();
+    },
   };
 }
 let filter = 'matches',
   sel = null,
   term = '',
   indexMap,
-  limit = 30;
+  limit = 30,
+  arrowsOn = false,
+  mainSpill = null;
 const modes = {
   matches: 'Shared',
   pairs: 'Bridges',
@@ -287,6 +319,10 @@ async function analyze(mode = 'compare', restore = false) {
         sel = null;
         term = '';
         limit = 30;
+        arrowsOn = false;
+        mainSpill = null;
+        study = null;
+        mathFocus = null;
         filter =
           mode === 'connect'
             ? 'across'
@@ -334,16 +370,24 @@ function compareView() {
       indexMap[s][i] = s + i;
       nodes.push({ id: s + i, [s]: i, name: label(n), c: s });
     });
-    result[s].edges.forEach(([x, y]) => edges.push([indexMap[s][x], indexMap[s][y]]));
+    result[s].edges.forEach(([x, y]) => edges.push([indexMap[s][x], indexMap[s][y], true]));
   }
-  for (const [x, y] of result.links || []) edges.push([indexMap.a[x], indexMap.b[y]]);
+  for (const [x, y] of result.links || []) edges.push([indexMap.a[x], indexMap.b[y], false]);
+  const headLegend = () =>
+    mainSpill
+      ? key('Sends more', 'sender') +
+        key('Balanced', 'neutral') +
+        key('Receives more', 'receiver') +
+        `<span class="smalltxt">${esc(mainSpill.label)}</span>` +
+        btn('Clear', 'clearSpill', 'close', 'plain clearspill')
+      : key(bname(picks[0]), 'a') + key('Shared', 'ab') + key(bname(picks[1]), 'b');
   view(
     'explore',
     'Comparison',
     `<div class="between title"><div><div class="over">Explore ${picks.some((id) => brain(id).kind === 'example') ? ' · Includes example data' : ''}</div><h1>Connections</h1></div><div class="row">${btn('Change maps', 'reset', 'swap')}${ib('Refresh comparison', 'refresh', 'rotate')}${btn('Explore the math', 'math', 'graph', 'soft')}</div></div>
  ${result.stale ? '<p class="warn">The inputs changed. Refresh before using these results.</p>' : ''}${result.messages.map((m) => `<p class="warn">${esc(m)}</p>`).join('')}
- <div class="split"><section aria-label="Map of connections" class="panel plotpanel">${graphBox('Comparison between ' + picks.map(bname).join(' and '), key(bname(picks[0]), 'a') + key('Shared', 'ab') + key(bname(picks[1]), 'b'))}
- <div class="plotfoot"><span>${result.a.notes + result.b.notes} topics across two maps · ${result.glue.length} matched nodes</span>${btn('Browse topics', 'mode', 'list', 'plain small', 'manual')}</div></section>
+ <div class="split"><section aria-label="Map of connections" class="panel plotpanel">${graphBox('Comparison between ' + picks.map(bname).join(' and '), headLegend())}
+ <div class="plotfoot"><span>${result.a.notes + result.b.notes} topics across two maps · ${result.glue.length} matched nodes</span><div class="row">${btn(arrowsOn ? 'Hide arrows' : 'Show arrows', 'toggleArrows', 'arrow', arrowsOn ? 'soft small' : 'plain small', '', `aria-pressed="${arrowsOn}"`)}${btn('Browse topics', 'mode', 'list', 'plain small', 'manual')}</div></div></section>
  <section class="panel results" aria-label="Connections"><div id="controls"></div><div id="items"></div></section></div>`,
   );
   work = graph(nodes, edges, (n) => {
@@ -362,7 +406,20 @@ function compareView() {
       manualPair();
     }
   });
+  if (arrowsOn) work.setArrows(true);
+  if (mainSpill) work.setSpill(mainSpill);
   renderList();
+}
+function refreshPlotHead() {
+  const el = $('.plothead');
+  if (!el || !result) return;
+  el.innerHTML = mainSpill
+    ? key('Sends more', 'sender') +
+      key('Balanced', 'neutral') +
+      key('Receives more', 'receiver') +
+      `<span class="smalltxt">${esc(mainSpill.label)}</span>` +
+      btn('Clear', 'clearSpill', 'close', 'plain clearspill')
+    : key(bname(picks[0]), 'a') + key('Shared', 'ab') + key(bname(picks[1]), 'b');
 }
 function setMode(k) {
   filter = k;
@@ -506,6 +563,11 @@ function detail() {
         : filter === 'across'
           ? `<p>Model score ${x.chance}, wording ${x.sim}, shared neighbors ${x.shared}. The model uses held-out links within maps. It has no outcomes about collaborations.</p>`
           : '<p>A match combines nodes for this comparison. Related topics stay separate with a link. Keeping topics separate rules out the match. You can undo these decisions under Reviewed.</p>';
+  const aHasLinks =
+    r.a.edges.some(([u, v]) => u === x.a || v === x.a) ||
+    (r.links || []).some(([u]) => u === x.a) ||
+    r.glue.some((g) => g.a === x.a && r.b.edges.some(([u, v]) => u === g.b || v === g.b));
+  const focusTarget = aHasLinks ? 'a:' + x.a : 'b:' + x.b;
   pane.innerHTML = `${filter !== 'manual' ? btn('All ' + modes[filter].toLowerCase(), 'backList', 'back', 'plain small') : ''}
  <div class="pairinfo">${['a', 'b']
    .map((s, i) => {
@@ -514,7 +576,7 @@ function detail() {
    })
    .join('')}</div>
  <p class="reason">${esc(why(x))}</p><details><summary>Why this pair?</summary>${plainReason(filter, x, extra)}</details>
- <div class="row pad">${card ? btn('Open saved idea', 'plan', 'saved', 'soft', card.id) : btn('Save idea', 'keep', 'saved', 'primary')}${btn('Pick another pair', 'mode', 'plus', 'plain small', 'manual')}</div>
+ <div class="row pad">${card ? btn('Open saved idea', 'plan', 'saved', 'soft', card.id) : btn('Save idea', 'keep', 'saved', 'primary')}${btn('Focus math here', 'mathFocus', 'graph', 'soft small', focusTarget)}${btn('Pick another pair', 'mode', 'plus', 'plain small', 'manual')}</div>
  <div class="rule"><h4>How do these topics fit?</h4><div class="row">${[['same', 'Same topic'], ['related', 'Related'], ['no', 'Separate'], ...(decision ? [['unmarked', 'Undo']] : [])].map(([k, v]) => btn(v, 'mark', '', decision?.mark === k ? 'active small' : 'small', k)).join('')}</div><p class="smalltxt">Your choice updates this comparison only.</p></div>`;
   if (filter !== 'manual') pane.scrollTop = 0;
 }
@@ -571,9 +633,263 @@ let study = null,
   mathTab = 'lenses',
   threshold = 0.25,
   alpha = '0.6',
-  direction = '0';
+  direction = '0',
+  mathFocus = null,
+  mathHops = 2,
+  stripLinks = true,
+  spillSelected = -1;
 const cohort = (k) => ({ a: 'First only', b: 'Second only', shared: 'Shared' })[k];
 const countText = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+
+function joinedNoteCount() {
+  if (!result) return 0;
+  const aNotes = result.a.nodes.filter((n) => n.k === 'note').length;
+  const bNotes = result.b.nodes.filter((n) => n.k === 'note').length;
+  const matched = result.glue.filter(
+    (g) => result.a.nodes[g.a]?.k === 'note' && result.b.nodes[g.b]?.k === 'note',
+  ).length;
+  return aNotes + bNotes - matched;
+}
+
+function joinedTopicChoices() {
+  const matchedB = new Set(result.glue.map((g) => g.b));
+  const deg = new Map();
+  const addDeg = (id) => deg.set(id, (deg.get(id) || 0) + 1);
+  for (const s of ['a', 'b']) {
+    for (const [x, y] of result[s].edges) {
+      addDeg(indexMap[s][x]);
+      addDeg(indexMap[s][y]);
+    }
+  }
+  for (const [x, y] of result.links || []) {
+    addDeg(indexMap.a[x]);
+    addDeg(indexMap.b[y]);
+  }
+  const list = [];
+  result.a.nodes.forEach((n, i) => {
+    if (n.k !== 'note') return;
+    const shared = result.glue.some((g) => g.a === i && result.b.nodes[g.b]?.k === 'note');
+    list.push({
+      key: 'a:' + i,
+      name: label(n),
+      shared,
+      side: bname(picks[0]),
+      deg: deg.get(indexMap.a[i]) || 0,
+    });
+  });
+  result.b.nodes.forEach((n, i) => {
+    if (n.k !== 'note' || matchedB.has(i)) return;
+    list.push({
+      key: 'b:' + i,
+      name: label(n),
+      shared: false,
+      side: bname(picks[1]),
+      deg: deg.get(indexMap.b[i]) || 0,
+    });
+  });
+  list.sort((x, y) => Number(y.shared) - Number(x.shared) || y.deg - x.deg || x.name.localeCompare(y.name));
+  return list;
+}
+
+function focusPicker() {
+  const total = joinedNoteCount();
+  const choices = joinedTopicChoices();
+  const connected = choices.filter((c) => c.deg > 0);
+  const pool = connected.length ? connected : choices;
+  const featured = pool.slice(0, 8);
+  const currentKey = mathFocus ? `${mathFocus.side}:${mathFocus.index}` : pool[0]?.key || '';
+  show(
+    'Focus on one neighborhood',
+    `<p>${total > 48 ? `This comparison has <strong>${total} joined topics</strong>. Explore the math works on up to 48 topics at a time. Pick any topic to explore its nearby connections without leaving this comparison.` : `Focus Explore the math on the topics near one starting point (out of ${total} joined topics).`}</p>
+    ${featured.length ? `<h4>Shared &amp; well-connected topics</h4><div class="pills">${featured.map((c) => btn(`${c.name}${c.shared ? ' · shared' : ''} (${c.deg})`, 'mathFocus', '', c.shared ? 'soft small' : 'small', c.key)).join('')}</div>` : ''}
+    <div class="two" style="margin-top:12px"><label>Starting topic<select id="focusSeed">${options(pool.map((c) => [c.key, `${c.name} · ${c.shared ? 'Shared' : c.side} (${c.deg} links)`]), currentKey)}</select></label>
+    <label>How far out?<select id="focusHops">${options([['1', '1 step away (direct links)'], ['2', '2 steps away (recommended)'], ['3', '3 steps away (wider neighborhood)']], String(mathHops))}</select></label></div>
+    <div class="row pad">${btn('Explore neighborhood', 'runFocus', 'graph', 'primary')}${total <= 48 ? btn('Show whole map', 'mathWhole', '', 'plain') : ''}${btn('Cancel', 'close', '', 'plain')}</div>`,
+  );
+}
+
+function spillLayout(n, arrows) {
+  const W = 760,
+    H = 310,
+    pts = [];
+  const adj = Array.from({ length: n }, () => new Set());
+  for (const [u, v] of arrows) {
+    if (u !== v) {
+      adj[u].add(v);
+      adj[v].add(u);
+    }
+  }
+  const active = [];
+  const isolated = [];
+  for (let i = 0; i < n; i++) (adj[i].size ? active : isolated).push(i);
+  active.forEach((id, k) => {
+    const a = (k * 2.39996) + 0.4,
+      r = Math.sqrt((k + 0.4) / Math.max(1, active.length));
+    pts[id] = { x: W * 0.5 + Math.cos(a) * r * (W * 0.36), y: H * 0.48 + Math.sin(a) * r * (H * 0.36), fx: 0, fy: 0 };
+  });
+  isolated.forEach((id, k) => {
+    const x = 60 + ((W - 120) * (k + 0.5)) / Math.max(1, isolated.length);
+    pts[id] = { x, y: H - 24, fx: 0, fy: 0 };
+  });
+  const ideal = Math.max(48, Math.min(115, Math.sqrt((W * H) / Math.max(1, active.length)) * 0.72));
+  for (let turn = 0; turn < 70; turn++) {
+    const heat = 1 - turn / 70;
+    for (const i of active) {
+      pts[i].fx = (W * 0.5 - pts[i].x) * 0.025;
+      pts[i].fy = (H * 0.48 - pts[i].y) * 0.032;
+    }
+    for (let a = 0; a < active.length; a++) {
+      for (let b = 0; b < a; b++) {
+        const u = pts[active[a]],
+          v = pts[active[b]],
+          dx = (u.x - v.x) * 0.72,
+          dy = u.y - v.y,
+          d = Math.hypot(dx, dy) || 1;
+        const f = Math.min(0.85, (ideal * ideal * 2.8) / (d * d * d)) + (d < ideal * 0.6 ? 0.08 : 0);
+        u.fx += dx * f;
+        v.fx -= dx * f;
+        u.fy += dy * f;
+        v.fy -= dy * f;
+      }
+    }
+    for (const [u, v] of arrows) {
+      if (u === v) continue;
+      const a = pts[u],
+        b = pts[v],
+        dx = a.x - b.x,
+        dy = a.y - b.y,
+        d = Math.hypot(dx, dy) || 1;
+      const f = ((d - ideal) * 0.05) / d;
+      a.fx -= dx * f;
+      b.fx += dx * f;
+      a.fy -= dy * f;
+      b.fy += dy * f;
+    }
+    for (const i of active) {
+      pts[i].x = Math.max(54, Math.min(W - 54, pts[i].x + Math.max(-14, Math.min(14, pts[i].fx)) * heat));
+      pts[i].y = Math.max(28, Math.min(isolated.length ? H - 56 : H - 30, pts[i].y + Math.max(-14, Math.min(14, pts[i].fy)) * heat));
+    }
+  }
+  return { W, H, pts };
+}
+
+function renderSpillGraph(targetEl, d, scene, opts = {}) {
+  if (!targetEl || !d.arrows.length) return;
+  const rev = direction === '1';
+  const links = rev ? d.arrows.map(([u, v]) => [v, u]) : d.arrows;
+  const { W, H, pts } = spillLayout(d.names.length, d.arrows);
+  const dark = document.body.classList.contains('dark');
+  const maxAbs = Math.max(1, ...scene.net.map(Math.abs));
+  const colOf = (net) =>
+    net > 0.5 ? (dark ? '#f59e0b' : '#d97706') : net < -0.5 ? (dark ? '#38bdf8' : '#0e7490') : dark ? '#94a3b8' : '#64748b';
+  const radOf = (net) => 7 + 7 * Math.min(1, Math.abs(net) / maxAbs);
+
+  const focusNode = opts.focusNode ?? -1;
+  const step1 = new Set();
+  const step2 = new Set();
+  const step1Edges = new Set();
+  const step2Edges = new Set();
+  if (focusNode >= 0) {
+    for (const [u, v] of links) {
+      if (u === focusNode) {
+        step1.add(v);
+        step1Edges.add(`${u}:${v}`);
+      }
+    }
+    if (opts.cascade) {
+      for (const [u, v] of links) {
+        if (step1.has(u)) {
+          step2.add(v);
+          step2Edges.add(`${u}:${v}`);
+        }
+      }
+    } else {
+      for (const [u, v] of links) {
+        if (v === focusNode) step2Edges.add(`${u}:${v}`);
+      }
+    }
+  }
+
+  const edgeSvg = links
+    .map(([u, v]) => {
+      const a = pts[u],
+        b = pts[v];
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        dist = Math.hypot(dx, dy) || 1;
+      const r1 = radOf(scene.net[u]) + 2,
+        r2 = radOf(scene.net[v]) + 7;
+      if (dist <= r1 + r2) return '';
+      const x1 = a.x + (dx * r1) / dist,
+        y1 = a.y + (dy * r1) / dist,
+        x2 = b.x - (dx * r2) / dist,
+        y2 = b.y - (dy * r2) / dist;
+      const k = `${u}:${v}`;
+      const is1 = step1Edges.has(k),
+        is2 = !is1 && step2Edges.has(k);
+      const cls = is1 ? 'flow-edge' : '';
+      const stroke = is1 ? (dark ? '#f59e0b' : '#d97706') : is2 ? (dark ? '#65e2d3' : '#066e63') : dark ? '#64748b' : '#94a3b8';
+      const sw = is1 ? 2.5 : is2 ? 2.0 : 1.25;
+      const op = focusNode >= 0 ? (is1 ? 0.96 : is2 ? 0.84 : 0.24) : 0.62;
+      const marker = is1 ? 'url(#sp-hi)' : is2 ? 'url(#sp-sec)' : 'url(#sp-arr)';
+      return `<line class="${cls}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${op}" marker-end="${marker}"/>`;
+    })
+    .join('');
+
+  const plainRole = (net) =>
+    net > 0.5 ? 'sends more than it receives' : net < -0.5 ? 'receives more than it sends' : 'sending and receiving balance out';
+
+  const nodeSvg = d.names
+    .map((name, i) => {
+      const p = pts[i],
+        net = scene.net[i],
+        r = radOf(net),
+        fill = colOf(net),
+        isFocus = i === focusNode,
+        short = name.length > 18 ? name.slice(0, 17) + '…' : name,
+        tip = opts.technical
+          ? `${name} · NET ${net >= 0 ? '+' : ''}${net.toFixed(1)} · TO ${scene.to[i].toFixed(1)} · FROM ${scene.received[i].toFixed(1)}`
+          : `${name} · ${plainRole(net)}`;
+      return `<g class="snode" data-snode="${i}" tabindex="0" role="button" aria-label="${esc(tip)}"><title>${esc(tip)}</title>${isFocus ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(r + 6).toFixed(1)}" fill="${fill}" fill-opacity="0.22" stroke="${fill}" stroke-width="2"/>` : ''}<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}" stroke="${dark ? '#172331' : '#ffffff'}" stroke-width="2"/><text class="slbl" x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}">${esc(short)}</text></g>`;
+    })
+    .join('');
+
+  const activeInfo =
+    focusNode >= 0
+      ? opts.technical
+        ? `<strong>${esc(d.names[focusNode])}</strong> · NET ${scene.net[focusNode] >= 0 ? '+' : ''}${scene.net[focusNode].toFixed(2)} · TO ${scene.to[focusNode].toFixed(2)} · FROM ${scene.received[focusNode].toFixed(2)} · IRF ${scene.irf[focusNode].toFixed(2)} · ${scene.degree[focusNode]} ${scene.degree[focusNode] === 1 ? 'arrow out' : 'arrows out'}`
+        : `<strong>${esc(d.names[focusNode])}</strong> · ${plainRole(scene.net[focusNode])} · ${scene.degree[focusNode]} ${scene.degree[focusNode] === 1 ? 'arrow out' : 'arrows out'}`
+      : 'Click any topic above to follow its arrows.';
+
+  targetEl.innerHTML = `<div class="spillviz">
+    <div class="spillviz-head">
+      <div class="row">${key(opts.technical ? 'Net sender (+)' : 'Sends more', 'sender')}${key('Balanced', 'neutral')}${key(opts.technical ? 'Net receiver (−)' : 'Receives more', 'receiver')}</div>
+      <div class="row"><small>${rev ? 'Arrows reversed' : 'Arrows as drawn'} · ${Math.round(Number(alpha) * 100)}% passed on</small>${btn('Show on main map', 'applySpill', 'explore', 'soft small')}</div>
+    </div>
+    <svg class="spillmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Directed map showing which topics send or receive more of a message">
+      <defs>
+        <marker id="sp-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5 L9 5 L1 8.5 z" fill="${dark ? '#64748b' : '#94a3b8'}"/></marker>
+        <marker id="sp-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5 L9 5 L1 8.5 z" fill="${dark ? '#f59e0b' : '#d97706'}"/></marker>
+        <marker id="sp-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5 L9 5 L1 8.5 z" fill="${dark ? '#65e2d3' : '#066e63'}"/></marker>
+      </defs>
+      ${edgeSvg}${nodeSvg}
+    </svg>
+    <p class="sstat">${activeInfo}</p>
+  </div>`;
+
+  if (opts.onPick) {
+    targetEl.querySelectorAll('[data-snode]').forEach((g) => {
+      const pick = () => opts.onPick(+g.dataset.snode);
+      g.addEventListener('click', pick);
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          pick();
+        }
+      });
+    });
+  }
+}
 function technicalView() {
   const d = study,
     labels = ['Neighborhoods', 'Wording'],
@@ -595,7 +911,7 @@ function technicalView() {
   <h3>Which topics group together?</h3><p>Positive separation means topics in a group resemble each other more than they resemble the rest. Look for agreement across columns.</p>
   <div class="tablewrap" role="region" tabindex="0" aria-label="Calculation results"><table><thead><tr><th>Topic group</th>${labels.map((l) => `<th>${l} · separation / z / p</th>`).join('')}</tr></thead><tbody>
   ${d.separation.map((r) => `<tr><th>${cohort(r.group)} (${r.count})</th>${r.results.map((v) => `<td>${v ? [v.observed, v.z, v.p].map(fmt).join(' / ') : 'Too few topics'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <details><summary>How the two views are built</summary><p>Neighborhoods use the Jaccard similarity of undirected link sets, including relationships you marked. Two empty sets score zero. Wording uses the joint TF-IDF cosine from note titles and bodies. A merged topic adds its two unit vectors and normalizes the sum. Link text may influence both views.</p>
+  <details><summary>How the two views are built</summary><p>Neighborhoods use the Jaccard similarity of undirected link sets, including relationships you marked. Two empty sets score zero. Wording uses the joint TF-IDF cosine from note titles and bodies${d.strip_links ? ' with [[link]] syntax removed so link names do not inflate wording similarity' : ' including [[link]] text (which can make the views dependent)'}. A merged topic adds its two unit vectors and normalizes the sum.</p>
   <p>Spearman ranks use average ranks for ties, at least ten pairs and two varying inputs. RMS is the square root of the mean squared difference across all unordered pairs. A dash means undefined.</p>
   <p>As in consilience-engine, separation is the within-group mean minus the group-to-rest mean. The reference draws 1,000 same-size groups with seed 1. z uses their population standard deviation. p = (1 + number at least as high) / 1,001. The groups come from the maps themselves, so these are exploratory references and can reflect how the maps were built.</p></details>
   <details><summary>Graph burning and block structure</summary><p>Start one new topic per round. Earlier topics spread to their neighbors. Reaching the whole undirected graph takes ${d.burn.exact ? d.burn.b + ' rounds' : 'between ' + d.burn.lower_bound_proved + ' and ' + d.burn.upper_bound + ' rounds'} with a search budget of 40,000 steps. One sequence starts at ${(d.burn.sequence || []).map((i) => esc(d.names[i])).join(' → ')}.</p><p>${d.bic ? 'Degree-corrected block model BIC · one group ' + fmt(d.bic[0]) + ' · groups by map origin ' + fmt(d.bic[1]) + '. Lower is preferred under this model.' : 'Add links to compare block models.'}</p></details>`;
@@ -622,7 +938,7 @@ function technicalView() {
         ],
         direction,
       )}</select></label></div>
-  <div id="spill"></div><details><summary>Two measures of spillover</summary><p>Only explicit note links supply arrows. We merge endpoints, remove loops and duplicate arrows, then build Φᵢⱼ = α / outdegree(j) for j → i. Empty columns are zero. Reversing arrows also recomputes degrees.</p>
+  <div id="spillGraph"></div><div id="spill"></div><details><summary>Two measures of spillover</summary><p>Only explicit note links supply arrows. We merge endpoints, remove loops and duplicate arrows, then build Φᵢⱼ = α / outdegree(j) for j → i. Empty columns are zero. Reversing arrows also recomputes degrees.</p>
   <p>With independent unit innovations, each normalized forecast variance share θᵢⱼ is the sum of squared (Φʰ)ᵢⱼ from h = 0 to 9 divided by the row total. TO is 100 × the off-diagonal column sum. FROM is the corresponding row sum. NET is TO − FROM in percentage points. Total connectedness is the mean FROM. TO can exceed 100 across recipients.</p>
   <p>IRF sums absolute off-diagonal responses down each column of Φʰ for h = 0 through 15. It measures cumulative transfer in signal units. This uses two calculations from the contagion work with a hypothetical network in place of a fitted one. A high score is no guarantee of impact.</p></details>`;
     else
@@ -641,9 +957,10 @@ function technicalView() {
       )
       .join(
         '',
-      )}</div>${mathSwitch()}${glossary()}${note}${body}<div class="row">${btn('Download calculations', 'saveMath', 'download', 'plain')}<small>Includes topic names and links</small></div>`,
+      )}</div>${mathSwitch()}${mathBar()}${glossary()}${note}${body}<div class="row">${btn('Download calculations', 'saveMath', 'download', 'plain')}<small>Includes topic names and links</small></div>`,
     true,
   );
+  wireMathBar();
   function diagram() {
     $('#level').textContent = threshold.toFixed(2);
     let y = 17;
@@ -671,8 +988,18 @@ function technicalView() {
   function renderSpill() {
     const scene = d.scenarios[alpha][+direction],
       order = d.names.map((_, i) => i).sort((a, b) => scene.net[b] - scene.net[a]);
+    if (spillSelected < 0 || spillSelected >= d.names.length) spillSelected = order[0];
+    renderSpillGraph($('#spillGraph'), d, scene, {
+      focusNode: spillSelected,
+      cascade: false,
+      technical: true,
+      onPick: (idx) => {
+        spillSelected = idx;
+        renderSpill();
+      },
+    });
     $('#spill').innerHTML =
-      `<div class="reading"><h3>Total connectedness · ${fmt(scene.total)}%</h3><p>Positive net values indicate a sender. Negative values indicate a receiver.</p></div><div class="tablewrap" role="region" tabindex="0" aria-label="Calculation results"><table><thead><tr><th>Topic</th><th>Links out</th><th>TO</th><th>FROM</th><th>NET</th><th>IRF</th></tr></thead><tbody>${order.map((i) => `<tr><th>${esc(d.names[i])}</th><td>${scene.degree[i]}</td>${['to', 'received', 'net', 'irf'].map((k) => '<td>' + fmt(scene[k][i]) + '</td>').join('')}</tr>`).join('')}</tbody></table></div>`;
+      `<div class="reading"><h3>Total connectedness · ${fmt(scene.total)}%</h3><p>Positive net values indicate a sender (amber). Negative values indicate a receiver (teal). Click any node above to inspect its paths.</p></div><div class="tablewrap" role="region" tabindex="0" aria-label="Calculation results"><table><thead><tr><th>Topic</th><th>Links out</th><th>TO</th><th>FROM</th><th>NET</th><th>IRF</th></tr></thead><tbody>${order.map((i) => `<tr><th>${esc(d.names[i])}</th><td>${scene.degree[i]}</td>${['to', 'received', 'net', 'irf'].map((k) => '<td>' + fmt(scene[k][i]) + '</td>').join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   if ($('#cut')) {
     $('#cut').oninput = (e) => {
@@ -693,37 +1020,110 @@ function technicalView() {
     renderSpill();
   }
 }
-actions.math = async () => {
-  study = await waiting('Checking both views of these topics…', () => api('methods', pairData()));
-  mathTab = 'lenses';
-  overview = true;
-  threshold = 0.25;
-  alpha = '0.6';
-  direction = '0';
+async function runMath({ focus = mathFocus, hops = mathHops, keepTab = false } = {}) {
+  const req = { ...pairData(), strip_links: stripLinks };
+  if (focus) {
+    req.focus = focus;
+    req.hops = hops;
+  }
+  const next = await waiting(
+    focus ? 'Exploring this neighborhood…' : 'Checking both views of these topics…',
+    () => api('methods', req),
+  );
+  if (!next) return;
+  study = next;
+  mathFocus = focus;
+  mathHops = hops;
+  if (!keepTab) {
+    mathTab = 'lenses';
+    overview = true;
+    threshold = 0.25;
+    alpha = '0.6';
+    direction = '0';
+  }
   chosenPair = -1;
   sender = -1;
+  spillSelected = -1;
   mathView();
-};
-actions.mathTab = (id) => {
-  mathTab = id;
-  mathView();
-};
-actions.saveMath = () =>
-  download(
-    'Callosum-calculations.json',
-    JSON.stringify(
-      {
-        schema: 'callosum-math/1',
-        comparison: result.file,
-        ids: 'zero-based in names',
-        pairs: 'i, j, Jaccard, text cosine',
-        raw: 'Jaccard then text, negative similarity',
-        scenarios: 'as drawn then reversed, H=10, IRF through 15',
-        ...study,
-        examples: undefined,
-      },
-      null,
-      2,
+}
+Object.assign(actions, {
+  toggleArrows: () => {
+    arrowsOn = !arrowsOn;
+    work?.setArrows(arrowsOn);
+    const b = $('[data-act="toggleArrows"]');
+    if (b) {
+      b.className = arrowsOn ? 'soft small' : 'plain small';
+      b.setAttribute('aria-pressed', String(arrowsOn));
+      b.innerHTML = ico('arrow') + (arrowsOn ? 'Hide arrows' : 'Show arrows');
+    }
+  },
+  applySpill: () => {
+    if (!study?.scenarios?.[alpha]) return;
+    const scene = study.scenarios[alpha][+direction];
+    const map = new Map();
+    (study.node_refs || []).forEach((ref, i) => {
+      const id = ref.a != null ? indexMap.a[ref.a] : indexMap.b[ref.b];
+      if (id) map.set(id, scene.net[i]);
+    });
+    mainSpill = {
+      map,
+      reversed: direction === '1',
+      label: `What spreads (${Math.round(Number(alpha) * 100)}%, ${direction === '1' ? 'reversed' : 'as drawn'})`,
+    };
+    closeBox();
+    work?.setSpill(mainSpill);
+    refreshPlotHead();
+    say('Showing what spreads and link arrows on the map.');
+  },
+  clearSpill: () => {
+    mainSpill = null;
+    work?.setSpill(null);
+    refreshPlotHead();
+  },
+  math: async () => {
+    if (joinedNoteCount() > 48) {
+      focusPicker();
+      return;
+    }
+    await runMath({ focus: null, keepTab: false });
+  },
+  openFocus: () => focusPicker(),
+  mathFocus: async (id) => {
+    const [side, raw] = String(id).split(':');
+    await runMath({ focus: { side, index: +raw }, hops: mathHops, keepTab: false });
+  },
+  runFocus: async () => {
+    const rawVal = $('#focusSeed')?.value || '';
+    const [side, raw] = rawVal.split(':');
+    const hops = +($('#focusHops')?.value || 2);
+    if (!side || raw === undefined) throw Error('Choose a topic to focus on.');
+    await runMath({ focus: { side, index: +raw }, hops, keepTab: false });
+  },
+  mathWhole: async () => {
+    await runMath({ focus: null, keepTab: true });
+  },
+  mathTab: (id) => {
+    mathTab = id;
+    mathView();
+  },
+  saveMath: () =>
+    download(
+      'Callosum-calculations.json',
+      JSON.stringify(
+        {
+          schema: 'callosum-math/1',
+          comparison: result.file,
+          ids: 'zero-based in names',
+          pairs: 'i, j, Jaccard, text cosine',
+          raw: 'Jaccard then text, negative similarity',
+          scenarios: 'as drawn then reversed, H=10, IRF through 15',
+          ...study,
+          examples: undefined,
+          node_refs: undefined,
+        },
+        null,
+        2,
+      ),
+      'application/json',
     ),
-    'application/json',
-  );
+});

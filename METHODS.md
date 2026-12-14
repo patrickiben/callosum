@@ -2,7 +2,7 @@
 
 Two people describe the night sky. One writes about finding a dark place outside the city, the other about long exposures. How much of their connection is visible in the words alone?
 
-In **Try the example → Explore the math**, select **Stargazing & Night skies**. Both topics have one neighbor, Photography. The intersection and union each contain one topic, so their neighborhood score is **1/1 = 1**. Their wording score is about **0.156**. That difference is a reason to ask what each person likes to photograph. It cannot establish that the two people mean the same thing.
+In **Try the example → Explore the math**, select **Stargazing & Night skies**. Both topics have one neighbor, Photography. The intersection and union each contain one topic, so their neighborhood score is **1/1 = 1**. With `[[link]]` syntax excluded from wording (the default in Explore the math so link names do not inflate wording similarity), their wording score is about **0.094** (`9.4 / 100`, sharing only `"city"`); uncheck **Ignore link names in wording** to include link text and recover **0.156** (`15.6 / 100`). That difference is a reason to ask what each person likes to photograph. It cannot establish that the two people mean the same thing.
 
 [Open the app](https://patrickiben.github.io/callosum/) · [See the example inputs](toolkit_app/studio.py) · [Run the checks](DEVELOPMENT.md)
 
@@ -19,7 +19,7 @@ The [graph reader](crossfield/crossfield_bridge.py) and [join](toolkit_app/vault
 | Explore the math | Joined topics, each counted once. Tags, unresolved names and inferred model matches stay out. Reviewed relationships add undirected edges. |
 | What spreads? | Only distinct, explicit, directed topic links, excluding self-links. |
 
-In the example, 24 notes minus 3 matches give 21 topics. There are $\binom{21}{2}=210$ unordered topic pairs, 27 arrows and 25 undirected links. The 29 bridges answer a narrower question about cross-map paths. Positions on the canvas are for layout only.
+In the example, 24 notes minus 3 matches give 21 topics. There are $\binom{21}{2}=210$ unordered topic pairs, 27 arrows and 25 undirected links. The 29 bridges answer a narrower question about cross-map paths. Positions on the canvas are for layout only. On larger comparisons ($>48$ joined topics), the optional **Subgraph Lens** selects a deterministic BFS neighborhood of 1–3 hops (default 2 hops, capped at 48 topics ordered by hop distance, degree and title) around a chosen seed topic, while keeping whole-corpus TF-IDF weights and recording exact `scope` provenance in the export.
 
 ## 2. Score a bridge
 
@@ -40,13 +40,13 @@ Let $N_i$ denote an undirected neighborhood, $k_i$ its size and $C=N_i\cap N_j$.
 
 $$w_{td}=c_{td}\left(1+\ln\frac{1+D}{1+df_t}\right).$$
 
-Normalize each vector to unit length and take the dot product. Empty vectors score zero. The wording list uses a 0.30 cutoff. For the joined-topic calculation, add the two unit vectors of a matched topic and normalize again. Link names can contribute to wording, so the views can be dependent.
+Normalize each vector to unit length and take the dot product. Empty vectors score zero. The wording list uses a 0.30 cutoff. For the joined-topic calculation in **Explore the math**, `[[link]]` syntax is stripped by default (`strip_links: true`) so explicit link names do not leak into the wording lens; users can toggle link-name inclusion on or off interactively to inspect sensitivity. For a matched topic, add the two unit vectors and normalize again.
 
 [The comparison code](toolkit_app/lenses.py) computes Jaccard $J$ and cosine $T$ on exactly the same pairs, assigning zero to two empty neighborhoods. For $m$ pairs,
 
 $$\mathrm{RMS}=\sqrt{\frac{1}{m}\sum_{i<j}(J_{ij}-T_{ij})^2}.$$
 
-RMS gives larger disagreements more weight. Gaps of 0 and 40 points give $\sqrt{800}\approx28.3$ points. The full example gives about **18.27 points** on a 100-point scale. Spearman’s $\rho$ compares ordering with average ranks for ties. It is omitted for fewer than ten pairs or a constant view.
+RMS gives larger disagreements more weight. Gaps of 0 and 40 points give $\sqrt{800}\approx28.3$ points. The full example gives about **18.03 points** with `[[link]]` names excluded (or **18.27 points** when link names are included). Spearman’s $\rho$ compares ordering with average ranks for ties. It is omitted for fewer than ten pairs or a constant view.
 
 For each map-only group and the shared group, separation is mean similarity within the group minus mean similarity from the group to its complement. For $2\le |G|<n$, draw 1,000 same-size groups using seed 1. The one-sided reference fraction is $(1+\#\{S^\ast\ge S\})/1001$. The standardized difference uses the population standard deviation of the draws and is undefined when it is zero. This adapts the [consilience approach](https://github.com/patrickiben/consilience-engine). Group membership comes from the maps themselves, so interpret these as exploratory comparisons.
 
@@ -58,7 +58,7 @@ Keep edges where similarity is at least the slider value. Three mutually connect
 
 The filtration uses negative similarity so stronger edges enter first. All vertices are present throughout. A spanning forest tracks component merges ($H_0$). Non-tree edges give coordinates for cycles. A cycle supported only on a forest must be zero, so projection onto the non-tree edges loses no cycle information. Reducing triangle boundaries in those coordinates over $\mathbb F_2$ produces the positive-length $H_1$ intervals $[b,d)$. Tied edges precede any triangle requiring them. The code drops intervals born and killed at the same level.
 
-The bottleneck distance minimizes the largest $\ell_\infty$ displacement over matchings, with cost $(d-b)/2$ to match a bar to the diagonal. The centered comparison adds each view’s own mean pair similarity to both endpoints of its bars. In the example the distance changes from about 0.1667 to 0.1490. The sensitivity to centering is the point of comparing both. See the [contact-map audit](https://github.com/patrickiben/contact-map-anchor-audit) and [Zomorodian and Carlsson](https://doi.org/10.1007/s00454-004-1146-y).
+The bottleneck distance minimizes the largest $\ell_\infty$ displacement over matchings, with cost $(d-b)/2$ to match a bar to the diagonal. The centered comparison adds each view’s own mean pair similarity to both endpoints of its bars. In the example, raw bottleneck distance is about `0.1667` (and after mean-centering stays `0.1667` with `[[link]]` names excluded, or shifts to `0.1490` when link names are included). The sensitivity to centering and link-name exclusion is the point of comparing both. See the [contact-map audit](https://github.com/patrickiben/contact-map-anchor-audit) and [Zomorodian and Carlsson](https://doi.org/10.1007/s00454-004-1146-y).
 
 ## 5. Reverse a cascade
 

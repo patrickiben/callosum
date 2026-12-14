@@ -14,7 +14,22 @@ let state,
   result,
   work = null,
   timer,
-  busy = false;
+  busy = false,
+  researchMode = false,
+  pendingBackup = null;
+const prefKey = 'callosum-prefs-v1-' + location.pathname.split('/').slice(0, -1).join('/');
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem(prefKey) || '{}');
+    researchMode = !!p.researchMode;
+  } catch {}
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(prefKey, JSON.stringify({ researchMode }));
+  } catch {}
+}
+const researchEnabled = () => researchMode || (state?.questions?.length || 0) > 0;
 const actions = {},
   icons = {
     explore: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M15.5 8.5l-2 5-5 2 2-5z',
@@ -131,6 +146,7 @@ modal.addEventListener('close', () => {
     editing = null;
     readyNotes = null;
     draftMap = null;
+    pendingBackup = null;
   }
 });
 function api(name, data = {}) {
@@ -155,12 +171,13 @@ async function waiting(label, fn) {
   }
 }
 function nav() {
-  $('#nav').innerHTML = [
+  const tabs = [
     ['explore', 'Explore'],
     ['maps', 'My maps'],
     ['saved', 'Saved'],
-    ['research', 'Research'],
-  ]
+    ...(researchEnabled() ? [['research', 'Research']] : []),
+  ];
+  $('#nav').innerHTML = tabs
     .map(
       ([k, l]) =>
         `<a href="#${k}" data-go="${k}" ${k === current ? 'aria-current="page"' : ''}>${ico(k)}${l}${k === 'saved' && state.saved.length ? `<span class="counter">${state.saved.length}</span>` : ''}</a>`,
@@ -189,6 +206,10 @@ async function sync() {
 }
 async function go(k) {
   if (!['maps', 'saved', 'research', 'explore'].includes(k)) k = 'explore';
+  if (k === 'research' && !researchMode) {
+    researchMode = true;
+    savePrefs();
+  }
   if (!(await leaveDraft())) return;
   closeBox();
   await sync();
@@ -270,6 +291,10 @@ function picker(i) {
 }
 function start() {
   result = null;
+  if (typeof study !== 'undefined') {
+    study = null;
+    mathFocus = null;
+  }
   picks = picks.map((id) => (brain(id)?.available ? id : ''));
   if (!picks[0] && !picks[1] && state.last.length === 2 && state.last.every((id) => brain(id)?.available))
     picks = [...state.last];
@@ -322,19 +347,99 @@ Object.assign(actions, {
     await analyze();
   },
   run: () => analyze(),
-  privacy: () =>
+  privacy: () => {
+    pendingBackup = null;
+    const summary = `${state.brains.length} ${state.brains.length === 1 ? 'map' : 'maps'} · ${state.saved.length} saved · ${state.questions.length} ${state.questions.length === 1 ? 'study' : 'studies'}`;
     show(
       'On this device',
-      `<p>Callosum compares your maps in this browser. Importing a file makes a copy. Sharing downloads a file for you to check and send.</p><p>${location.protocol === 'file:' ? 'This browser stores your workspace locally, including older versions. Other people with access to this browser profile may be able to read them. Clearing site data or moving the HTML file can make work unavailable.' : 'This demo keeps changes in memory until you reload or close it. Download the offline app before starting a project.'}</p><p>Map exports include selected titles and links. Keep the original notes separately. Calculation files include topic names and links.</p><details><summary>Software licenses</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(document.getElementById('licenses').textContent)}</pre></details>`,
-    ),
+      `<p>Callosum compares your maps in this browser. Importing a file makes a copy. Sharing downloads a file for you to check and send.</p><p>${location.protocol === 'file:' ? 'This browser stores your workspace locally, including older versions. Other people with access to this browser profile may be able to read them. Clearing site data or moving the HTML file can make work unavailable.' : 'This demo keeps changes in memory until you reload or close it. Download the offline app before starting a project.'}</p>
+      <div class="prefbox"><h3>Workspace backup &amp; restore</h3><p>Save a backup copy of all maps, saved ideas, forecasts and drafts (${esc(summary)}). Callosum verifies the file before restoring, and restoring replaces this workspace.</p>
+      <div class="row">${btn('Download backup', 'backupWorkspace', 'download', 'soft')}</div>
+      <label style="margin:12px 0 4px">Restore from backup (.json)<input type="file" id="restoreFile" accept=".json"></label>
+      <div id="restorePreview"></div></div>
+      <div class="prefbox"><h3>Optional · Research mode</h3><p>Adds the Research tab for planning a study question, comparing outlets and exporting your plan.</p>
+      <label class="togglechk"><input type="checkbox" id="researchToggle" ${researchEnabled() ? 'checked' : ''} ${state.questions.length ? 'disabled' : ''}><span>Show Research tab in navigation${state.questions.length ? ' (active while study drafts exist)' : ''}</span></label></div>
+      <details><summary>Software licenses</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(document.getElementById('licenses').textContent)}</pre></details>`,
+    );
+    const rt = $('#researchToggle');
+    if (rt) {
+      rt.onchange = () => {
+        researchMode = rt.checked;
+        savePrefs();
+        nav();
+        if (!researchEnabled() && current === 'research') go('explore');
+        else if (current === 'saved') savedView();
+        say(researchMode ? 'Research mode enabled' : 'Research tab hidden');
+      };
+    }
+    const rf = $('#restoreFile');
+    if (rf) {
+      rf.onchange = async (e) => {
+        pendingBackup = null;
+        $('.err', modal).textContent = '';
+        $('#restorePreview').innerHTML = '';
+        try {
+          const f = e.target.files[0];
+          if (!f) return;
+          if (f.size > 60000000) throw Error('Choose a backup file under 60 MB.');
+          const obj = JSON.parse(await f.text());
+          if (!e.target.isConnected) return;
+          if (obj.format !== 'callosum-workspace/1' || !obj.entries || typeof obj.entries !== 'object' || !obj.sha256)
+            throw Error('Choose a valid Callosum workspace backup file.');
+          pendingBackup = obj;
+          const s = obj.summary || {};
+          const detail =
+            s.maps != null
+              ? `${s.maps} maps · ${s.saved || 0} saved · ${s.questions || 0} studies`
+              : `${Object.keys(obj.entries).length} workspace files`;
+          $('#restorePreview').innerHTML =
+            `<p class="warn">Ready to restore (${esc(detail)}${obj.exported ? ' · ' + esc(obj.exported.slice(0, 10)) : ''}). This replaces your current browser workspace.</p><div class="row">${btn('Replace workspace with backup', 'confirmRestore', 'upload', 'primary')}</div>`;
+        } catch (err) {
+          fail(err);
+        }
+      };
+    }
+  },
+  backupWorkspace: async () => {
+    const snap = await waiting('Preparing workspace backup…', () => api('__backup'));
+    if (!snap) return;
+    const exported = new Date().toISOString();
+    const out = { ...snap, exported };
+    download(`Callosum-workspace-${exported.slice(0, 10)}.callosum-backup.json`, JSON.stringify(out), 'application/json');
+    say('Workspace backup downloaded');
+  },
+  confirmRestore: async () => {
+    if (!pendingBackup) throw Error('Choose a backup file first.');
+    const backup = pendingBackup;
+    const next = await waiting('Restoring workspace backup…', () => api('__restore', backup));
+    if (!next) return;
+    state = next;
+    if (state.questions.length) {
+      researchMode = true;
+      savePrefs();
+    }
+    picks = ['', ''];
+    result = null;
+    study = null;
+    closeBox();
+    await go('maps');
+    say('Workspace restored from backup');
+  },
+  enableResearch: async (id) => {
+    researchMode = true;
+    savePrefs();
+    nav();
+    if (id) await actions.fromPair(id);
+    else await go('research');
+  },
   help: () =>
     show(
       'How Callosum works',
       `<div class="guide"><h3>1 &nbsp; Make a map</h3><p>A map is a collection of topics and the links you draw between them. Try three things you care about. Paste a list, indent topics to connect them, or use Hiking → Photography. Guided prompts and spreadsheets work too. Open a topic to add a note. Find links suggests mentions already in your text.</p>
- <h3>2 &nbsp; Compare two perspectives</h3><p>Use two maps of your own or exchange a selection of topic names and links with someone else. Shared names are starting points. You can correct a match, look for common neighbors or choose any pair yourself.</p>
- <h3>3 &nbsp; Decide what to try</h3><p>Save a pair, plan one small step together and download your plan. Research is optional. It adds a question, audience, journal choices and a precise target for the study.</p>
- <details><summary>Reading a map</summary><p>Purple and teal distinguish the two maps. Gold marks a match. Lines are links. Distance on screen is only for layout. Use the topic lists for a keyboard alternative to clicking the graph. Drag to move around and use the zoom buttons to change scale.</p></details>
- <details><summary>How it works under the hood</summary><p>The graph join identifies matching nodes across maps. Matches you confirm take precedence. Bridges have a common neighbor. Wording uses shared terms. Suggestions fit a model to the existing link pattern. Each pair has a calculation you can inspect. Explore the math to compare the whole maps and simulate a cascade.</p></details></div>`,
+ <h3>2 &nbsp; Compare two perspectives</h3><p>Use two maps of your own or exchange a selection of topic names and links with someone else. Shared names are starting points. You can correct a match, look for common neighbors or choose any pair yourself. On larger maps (over 48 topics), pick any topic to explore its nearby connections.</p>
+ <h3>3 &nbsp; Decide what to try</h3><p>Save a pair, plan one small step together and download your plan. Need to plan a formal study? Turn on Research mode under On this device.</p>
+ <details><summary>Reading a map</summary><p>Purple and teal distinguish the two maps. Gold marks a match. Lines are links; use Show arrows to display link direction. Distance on screen is only for layout. Use the topic lists for a keyboard alternative to clicking the graph. Drag to move around and use the zoom buttons to change scale.</p></details>
+ <details><summary>How it works under the hood</summary><p>The graph join identifies matching nodes across maps. Matches you confirm take precedence. Bridges have a common neighbor. Wording uses shared terms (with link names ignored by default in Explore the math). Suggestions fit a model to the existing link pattern. Each pair has a calculation you can inspect. Explore the math to compare the whole maps or focus on one neighborhood and trace what might spread.</p></details></div>`,
     ),
 });
 document.addEventListener('click', async (e) => {
@@ -357,6 +462,7 @@ document.addEventListener('submit', async (e) => {
 });
 document.addEventListener('DOMContentLoaded', async () => {
   try {
+    loadPrefs();
     const hash = location.hash.slice(1);
     await window.callosum.open();
     await go(hash);
