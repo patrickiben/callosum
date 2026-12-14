@@ -6,11 +6,12 @@
 }
 html {
   font:
-    13px/1.55 Inter,
-    ui-sans-serif,
-    -apple-system,
+    13px/1.55 -apple-system,
     BlinkMacSystemFont,
+    'SF Pro Text',
+    Inter,
     'Segoe UI',
+    system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -610,12 +611,11 @@ main.welcome {
   margin-bottom: 12px;
 }
 .intro h1 {
-  font-family: var(--serif);
-  font-size: clamp(2.1rem, 3.8vw, 3.1rem);
-  font-weight: 400;
+  font-size: clamp(2.05rem, 3.6vw, 2.95rem);
+  font-weight: 340;
   letter-spacing: -0.03em;
   line-height: 1.12;
-  text-shadow: 0 2px 24px rgba(4, 6, 16, 0.55);
+  text-shadow: 0 2px 24px rgba(4, 6, 16, 0.45);
 }
 .intro p {
   margin: 12px auto 0;
@@ -1930,9 +1930,8 @@ dialog.sheet::backdrop {
   backdrop-filter: blur(10px);
 }
 dialog.sheet h2 {
-  font-family: var(--serif);
-  font-size: 1.38rem;
-  font-weight: 400;
+  font-size: 1.28rem;
+  font-weight: 420;
   letter-spacing: -0.02em;
 }
 

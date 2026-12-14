@@ -322,7 +322,7 @@ function graph(nodes, edges, click) {
     for (const v of [...visible].sort((a, b) => Number(hi.has(b.id)) - Number(hi.has(a.id)) || Number(b.c === 'ab') - Number(a.c === 'ab'))) {
       const on = hi.has(v.id),
         t = v.name.length > 26 ? v.name.slice(0, 25) + '…' : v.name;
-      ctx.font = `${on || v.c === 'ab' ? 560 : 450} 11.5px Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif`;
+      ctx.font = `${on || v.c === 'ab' ? 520 : 420} 11.5px -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif`;
       const tw = ctx.measureText(t).width,
         m = tw / 2 + 6,
         x = Math.max(m + 4, Math.min(aw - m - 4, v.px)),
