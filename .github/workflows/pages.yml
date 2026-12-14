@@ -24,12 +24,16 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.14'
-      - name: Build and verify Callosum.html
+      - name: Build and verify Callosum.html and Callosum-Research.html
         run: |
           set -eu
-          python -IB build.py
-          python -IB build.py --check
+          curl -fsSL --retry 3 https://registry.npmjs.org/pyodide/-/pyodide-0.29.3.tgz -o "$RUNNER_TEMP/pyodide.tgz"
+          python -IB build.py --runtime "$RUNNER_TEMP/pyodide.tgz"
+          python -IB build.py --check --runtime "$RUNNER_TEMP/pyodide.tgz"
+          python -IB build_research.py --runtime "$RUNNER_TEMP/pyodide.tgz"
+          python -IB build_research.py --check --runtime "$RUNNER_TEMP/pyodide.tgz"
           python -IB verification/release.py
+          python -IB verification/research_release.py
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:

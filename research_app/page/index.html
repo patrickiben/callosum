@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#07080d" />
+    <title>Callosum · Research</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/app.js"></script>
+    <script defer src="/graph_view.js"></script>
+    <script defer src="/topology_view.js"></script>
+    <script defer src="/audit_view.js"></script>
+    <script defer src="/blind_view.js"></script>
+    <script defer src="/vaults_view.js"></script>
+    <script defer src="/studies_view.js"></script>
+    <script defer src="/lifecycle_view.js"></script>
+  </head>
+  <body class="dark">
+    <noscript>Enable JavaScript and WebAssembly to run Callosum · Research.</noscript>
+    <div id="demo" hidden>Demo · Stays in memory until reload. <a href="./Callosum-Research.html" download="Callosum-Research.html">Download offline file</a></div>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <header class="topbar">
+      <div class="bar">
+        <button type="button" data-act="goHome" class="brand" aria-label="Callosum Research home">
+          <img src="/icon.svg" width="26" height="26" alt="" />
+          <span>Callosum</span>
+          <span class="edition">Research</span>
+        </button>
+        <nav aria-label="Research workspace" id="nav" class="mode-switch"></nav>
+        <div id="tools" class="top-actions"></div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><p class="empty">Initializing local WebAssembly runtime…</p></main>
+    <dialog id="modal" class="sheet" aria-labelledby="mt"></dialog>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="wait" hidden role="status">
+      <div class="box"><span class="spin"></span><span id="working"></span></div>
+    </div>
+  </body>
+</html>

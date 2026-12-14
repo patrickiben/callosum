@@ -18,3 +18,4 @@ crossfield/out/*
 !crossfield/out/baseline_prerun_2026-11-14.md
 .pytest_cache/
 docs/Callosum.html
+docs/research/Callosum-Research.html
