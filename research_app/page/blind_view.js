@@ -50,7 +50,7 @@ function blindView() {
             <h2>No blind sessions yet</h2>
             <p>${
               hasTwo
-                ? 'Freeze a protocol, score shuffled pairs blind, and test superiority with an exact Fisher test.'
+                ? 'Freeze a protocol, judge shuffled pairs blind, and run an exact Fisher test.'
                 : 'Load two vaults or the fictional benchmark to start.'
             }</p>
             <div class="row center">${

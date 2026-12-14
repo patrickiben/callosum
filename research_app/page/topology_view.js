@@ -299,7 +299,7 @@ function renderTopologyModal() {
         }</p>
       </div>
     </div>
-    <p class="smalltxt">Exploratory note: cohort labels derive from the input vault partition itself; permutation p-values measure excess internal cohesion relative to random same-size subsets, not out-of-sample significance.</p>`;
+    <p class="smalltxt">Exploratory: cohort labels come from the input vault partition (permutation cohesion, not out-of-sample).</p>`;
   } else if (mathTab === 'shape') {
     body = `<div class="kpi-grid">
       <div class="kpi"><small>Bottleneck d_B (native)</small><strong>${fmt(d.native)}</strong></div>
@@ -339,7 +339,7 @@ function renderTopologyModal() {
       <div id="spillGraph"></div>
       <div id="spill"></div>`;
     } else {
-      body = `<p class="tip">No explicit directed note-to-note links are present in this scope. Glue and lexical cosine supply no directed arcs.</p>`;
+      body = `<p class="tip">No explicit directed note links in this scope — glue and lexical cosine add no arrows.</p>`;
     }
   }
 
@@ -430,7 +430,7 @@ function renderTopologyModal() {
         )
         .join('')}</tbody>
     </table></div>
-    <p class="smalltxt">Static variance-decomposition scenario (Φ_ij = α / k_j^out, H = 10, identity innovations; Σ NET = 0). Identifies no causal or temporal effect.</p>`;
+    <p class="smalltxt">Static variance-decomposition (Φ_ij = α / k_j^out, H = 10, Σ NET = 0; non-causal).</p>`;
   }
 
   if ($('#cut')) {
@@ -465,7 +465,7 @@ function focusPickerModal() {
   }
   show(
     'Subgraph BFS Neighborhood Lens (≤ 48 topics)',
-    `<p>Exact flag-complex H₁ reduction and 1,000-draw permutation separation are bounded at 48 joined topics so no nodes are ever silently sampled or dropped. Select a seed topic and hop radius; IDF weights remain computed over the full two-vault corpus.</p>
+    `<p>Exact H₁ and permutations cap at 48 joined topics (full-corpus IDF preserved).</p>
     <label>Seed topic<select id="focusSeed">${options(opts, mathFocus ? `${mathFocus.side}:${mathFocus.index}` : opts[0]?.[0])}</select></label>
     <label>BFS radius (hops)<select id="focusHops">${options([['1', '1 hop'], ['2', '2 hops (default)'], ['3', '3 hops']], String(mathHops))}</select></label>
     <div class="row end pad">${btn('Cancel', 'close', '', 'plain')}${btn('Compute neighborhood lens', 'runFocus', 'focus', 'primary')}</div>`,

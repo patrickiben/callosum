@@ -19,3 +19,7 @@ crossfield/out/*
 .pytest_cache/
 docs/Callosum.html
 docs/research/Callosum-Research.html
+desktop/target/
+desktop/dist
+desktop/dist/
+desktop/dist.nosync/

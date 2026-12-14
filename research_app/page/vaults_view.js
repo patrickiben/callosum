@@ -50,7 +50,7 @@ function vaultsLibrary() {
             .join('')}</div>`
         : `<section class="empty">
             <h2>No vaults loaded</h2>
-            <p>Import a local Markdown folder, BibTeX / RIS / GraphML file, or try the fictional benchmark.</p>
+            <p>Import Markdown, BibTeX, RIS, GraphML, or try the benchmark.</p>
             <div class="row center">
               ${btn('Try fictional benchmark', 'researchExample', 'play', 'primary')}
               ${btn('BibTeX / RIS / GraphML', 'openResearchImport', 'upload', 'soft')}
@@ -58,7 +58,7 @@ function vaultsLibrary() {
             </div>
           </section>`) +
       (state.archived.length
-        ? `<details><summary>Archived vaults (${state.archived.length})</summary><p>Archived vaults remain stored locally; restore any vault to audit or include in comparisons.</p>${state.archived
+        ? `<details><summary>Archived vaults (${state.archived.length})</summary><p>Stored locally — restore any vault to audit or compare.</p>${state.archived
             .map((b) => btn('Restore ' + b.name, 'restore', 'rotate', 'linebtn', b.id))
             .join('')}</details>`
         : ''),
@@ -429,7 +429,7 @@ function shareModal() {
   const r = activeMap;
   show(
     'Export Selected Subgraph (.callosum.json)',
-    `<p>Exports only the selected vertex titles and induced directed edges (omitting note bodies and file paths).</p>
+    `<p>Exports selected vertex titles and directed edges only (no note text).</p>
     <label>Subgraph title<input id="shareName" maxlength="120" value="${esc(bname(openID))}"></label>
     <div class="between"><strong>Vertices</strong><div>${btn('All', 'shareSelect', '', 'plain small', 'all')}${btn('None', 'shareSelect', '', 'plain small', 'none')}</div></div>
     <div class="checks">${r.notes.map((n, idx) => `<label class="togglechk" style="display:flex;margin:4px 0"><input type="checkbox" value="${idx}" checked><span>${esc(n.title)}</span></label>`).join('')}</div>
@@ -471,7 +471,7 @@ function savedView() {
       (!state.saved.length
         ? `<div class="empty">
             <h2>No saved pairs yet</h2>
-            <p>Save any candidate in Compare to annotate it, log a forecast, or promote it to Stage 1.</p>
+            <p>Save a candidate in Compare to annotate, forecast, or promote.</p>
             <div class="row center">${btn('Go to Compare', 'goCompare', 'compare', 'primary')}</div>
           </div>`
         : `<div class="grid">${state.saved
@@ -645,7 +645,7 @@ Object.assign(actions, {
     );
     show(
       'Unlinked Vertex Mentions',
-      `<p>Case-insensitive matches of existing note titles (≥ 3 characters) outside existing <code>[[wikilinks]]</code> and fenced code blocks.</p>
+      `<p>Matches existing note titles (≥ 3 chars) outside wikilinks and code blocks.</p>
       ${
         suggestions.rows.length
           ? `<div class="checks mentions">${suggestions.rows
@@ -683,7 +683,7 @@ Object.assign(actions, {
   removeSaved: (id) =>
     show(
       'Remove saved candidate pair?',
-      `<p>${esc(pairName(pin(id)))} will be removed from Saved. Historical forecast and study records remain intact.</p>${formEnd('Remove', 'unkeep', id)}`,
+      `<p>Removes ${esc(pairName(pin(id)))} from Saved while keeping forecasts and studies intact.</p>${formEnd('Remove', 'unkeep', id)}`,
     ),
   unkeep: async (id) => {
     state.saved = await api('unkeep', { id });
@@ -715,7 +715,7 @@ Object.assign(actions, {
     const bins = Array.from({ length: 5 }, (_, i) => rated.filter((f) => Math.min(4, Math.floor(p(f) * 5)) === i));
     show(
       'Brier Calibration Log',
-      `<p>Evaluates your pre-registered subjective probabilities separately from graph scores (benchmark examples excluded). ${rated.length} resolved · ${data.filter((f) => !f.outcome).length} open · ${data.filter((f) => f.outcome === 'unknown').length} indeterminate.</p>
+      `<p>Pre-registered probabilities (benchmarks excluded): ${rated.length} resolved · ${data.filter((f) => !f.outcome).length} open · ${data.filter((f) => f.outcome === 'unknown').length} indeterminate.</p>
       ${
         rated.length
           ? `<div class="miniStat"><strong>Mean Brier score: ${fmt(avg(rated, (f) => (p(f) - y(f)) ** 2), 4)}</strong> <span class="smalltxt">(uniform 50% baseline = 0.2500; lower is better calibrated)</span></div>

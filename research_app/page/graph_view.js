@@ -175,11 +175,11 @@ function graph(nodes, edges, click) {
           neutral: '#8e94ab',
           receiver: '#7ab8ee',
           dark: true,
-          ink: '#eeeff7',
-          paper: '#07080d',
-          halo: 'rgba(7, 8, 13, 0.86)',
-          edge: '#565c78',
-          unmapped: '#2d3145',
+          ink: '#eeedfb',
+          paper: '#101525',
+          halo: 'rgba(16, 21, 37, 0.88)',
+          edge: '#586084',
+          unmapped: '#2d334f',
           shapes: true,
           edgePatterns: false,
           quietEdges: false,
@@ -270,15 +270,28 @@ function graph(nodes, edges, click) {
         col = nodeColor(v),
         shp = nodeShape(v);
       ctx.globalAlpha = (hi.size && !on) || !inSpill ? 0.34 : 1;
-      // Soft ambient luminescence on glued / focused nodes (Nebula inspired)
-      if (on || v.c === 'ab' || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45)) {
+      // Luminous radial aura on dark-mode nodes (50% Chimera/Nebula glow — stronger on glued/active nodes)
+      const isFocal = on || v.c === 'ab' || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45);
+      if (pal.dark && (isFocal || inSpill)) {
+        ctx.save();
+        const glowR = r + (on ? 19 : isFocal ? 14 : 9);
+        const g = ctx.createRadialGradient(v.px, v.py, r * 0.35, v.px, v.py, glowR);
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(16, 21, 37, 0)');
+        ctx.fillStyle = g;
+        ctx.globalAlpha = on ? 0.46 : isFocal ? 0.28 : hi.size ? 0.06 : 0.16;
+        ctx.beginPath();
+        ctx.arc(v.px, v.py, glowR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (isFocal) {
         ctx.save();
         const glowR = r + (on ? 15 : 11);
         const g = ctx.createRadialGradient(v.px, v.py, r * 0.5, v.px, v.py, glowR);
         g.addColorStop(0, col);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
-        ctx.globalAlpha = on ? 0.34 : 0.22;
+        ctx.globalAlpha = on ? 0.3 : 0.18;
         ctx.beginPath();
         ctx.arc(v.px, v.py, glowR, 0, Math.PI * 2);
         ctx.fill();
@@ -720,7 +733,7 @@ function renderList() {
     const selEl = $('#ruleBRateSel');
     if (selEl) selEl.onchange = (e) => (ruleBRate = +e.target.value);
     if (!ruleBData) {
-      list.innerHTML += `<p class="smalltxt">Pools all pairs at link distance ≥ 3 inside ${esc(bname(picks[0]))} and inside ${esc(bname(picks[1]))} and sets the cutoff to the nearest-rank (1 − r) quantile without reading cross-vault scores.</p>`;
+      list.innerHTML += `<p class="smalltxt">Calibrates the (1 − r) cutoff from within-vault pairs at distance ≥ 3.</p>`;
       return;
     }
     const nd = ruleBData.null_distribution,
@@ -736,7 +749,7 @@ function renderList() {
   }
 
   if (filter === 'across' && !r.connect) {
-    list.innerHTML += `<div class="miniStat"><p class="smalltxt">Fits penalized logistic regression (ridge λ = 1) to within-vault edges across 5 held-out folds.</p><div class="row" style="margin-top:8px">${btn('Fit 5-fold link model', 'model', 'graph', 'primary small')}</div></div>`;
+    list.innerHTML += `<div class="miniStat"><p class="smalltxt">5-fold held-out ridge logistic model (λ = 1) on within-vault links.</p><div class="row" style="margin-top:8px">${btn('Fit 5-fold link model', 'model', 'graph', 'primary small')}</div></div>`;
     return;
   }
   if (filter === 'similar' && !r.similar) {

@@ -6,6 +6,49 @@ let activeProject = null,
   lcPendingFiles = [];
 
 const LC_KINDS = ['Source', 'Decision', 'Task', 'Run', 'Result', 'Check'];
+
+// Tree of Life Cycle luminous willow canopy backdrop (decorative layer only; DAG wires encode data)
+const LC_WILLOW_CANOPY = (() => {
+  let seed = 412;
+  const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const r1 = (x) => Math.round(x * 10) / 10;
+  let ink = `<svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none" class="lc-canopy">
+    <defs>
+      <linearGradient id="lcFiber" x1="0" x2="0" y1="1" y2="0"><stop stop-color="#538ffe"/><stop offset=".45" stop-color="#7ae6ff"/><stop offset="1" stop-color="#d8a6ff"/></linearGradient>
+      <linearGradient id="lcVine" x2="0" y2="1"><stop stop-color="#9587ff" stop-opacity=".08"/><stop offset=".45" stop-color="#dd9bff" stop-opacity=".62"/><stop offset="1" stop-color="#ae74fe" stop-opacity="0"/></linearGradient>
+      <radialGradient id="lcSoul"><stop stop-color="#bb93ff" stop-opacity=".32"/><stop offset="1" stop-color="#9053f5" stop-opacity="0"/></radialGradient>
+      <radialGradient id="lcPool"><stop stop-color="#70edff" stop-opacity=".22"/><stop offset="1" stop-color="#3563ab" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="495" cy="205" rx="490" ry="285" fill="url(#lcSoul)"/>
+    <ellipse cx="500" cy="539" rx="410" ry="68" fill="url(#lcPool)"/>`;
+  for (let i = 0; i < 220; i++) {
+    ink += `<circle cx="${r1(rnd() * 1000)}" cy="${r1(rnd() * 600)}" r="${r1(rnd() * 1.1 + 0.25)}" fill="${i % 3 ? '#cbcffe' : '#80f2f4'}" opacity="${r1(rnd() * 0.55 + 0.12)}"/>`;
+  }
+  for (const sign of [-1, 1]) {
+    const x = (v) => r1(500 + v * sign);
+    for (let i = 0; i < 28; i++) {
+      const a = rnd(),
+        dx = a * 410 + 30,
+        dy = 520 + rnd() * 72,
+        mid = 30 + rnd() * 70;
+      ink += `<path d="M${x(rnd() * 14)} 422 C${x(-22 + rnd() * 38)} 545 ${x(mid)} 500 ${x(mid + 40)} 538 S${x(dx * 0.85)} ${r1(dy - 22)} ${x(dx)} ${r1(dy)}" fill="none" stroke="${i % 3 ? '#7ce4ff' : '#ab8dfd'}" stroke-width="${r1(0.6 + rnd() * 1.1)}" opacity="${r1(0.14 + rnd() * 0.22)}"/>`;
+    }
+    for (let i = 0; i < 92; i++) {
+      const t = rnd(),
+        dx = t * 415 + 35,
+        h = 46 + t * t * 140 + rnd() * 76,
+        dy = r1(128 + rnd() * 188 - 48 * t * t),
+        end = x(dx + rnd() * 16 - 8),
+        j = r1(h);
+      if (i % 4 === 0) {
+        ink += `<path d="M${x(rnd() * 54 - 24)} 514 C${x(62 - rnd() * 94)} 420 ${x(-78 + rnd() * 122)} 340 ${x(56 + rnd() * 38)} 265 S${end} ${r1(j - 112)} ${end} ${j}" fill="none" stroke="url(#lcFiber)" stroke-width="${r1(rnd() * 1.7 + 0.45)}" opacity="${r1(0.11 + rnd() * 0.24)}"/>`;
+      }
+      const bend = rnd() * 20 - 10;
+      ink += `<path d="M${end} ${j - 36} q${r1(bend)} ${r1(dy * 0.43)} 0 ${dy}" fill="none" stroke="url(#lcVine)" stroke-width="${r1(rnd() * 1.25 + 0.45)}" opacity="${r1(0.24 + rnd() * 0.48)}"/>`;
+    }
+  }
+  return ink + '</svg>';
+})();
 const LC_SCOPES = [
   ['replay', 'Replayed derived results'],
   ['regenerate', 'Regenerated from primary inputs'],
@@ -72,7 +115,7 @@ function lifecycleView() {
     'lifecycle',
     'Lifecycle',
     head('Stage 2 · Active Research', 'Research Lifecycle Trees', topBtns) +
-      `<p class="page-sub">Hash-chained Stage 2 DAG — ProMorph role hierarchy, per-step reproducibility, holds, handoffs, and Stage 3 brief.</p>` +
+      `<p class="page-sub">Hash-chained Stage 2 DAG — ProMorph roles, per-step repro, holds &amp; handoffs.</p>` +
       (projects.length
         ? `<div class="grid">${projects
             .map(
@@ -92,7 +135,7 @@ function lifecycleView() {
             .join('')}</div>`
         : `<section class="empty">
             <h2>No Stage 2 trees yet</h2>
-            <p>Turn a complex problem into a ProMorph project-management tree, import an approved Stage 1 study, or open the fictional walkthrough.</p>
+            <p>Decompose with ProMorph, import Stage 1, or open the walkthrough.</p>
             <div class="row center">
               ${btn('ProMorph a problem', 'lcOpenProMorph', 'layers', 'primary')}
               ${btn('New project', 'lcOpenNew', 'plus', 'soft')}
@@ -240,7 +283,8 @@ function renderLifecycleWorkspace() {
   view(
     'lifecycle',
     `${proj.nodes[0]?.title || 'Lifecycle'} · Stage 2`,
-    `<div class="stage-canvas-wrap">
+    `<div class="stage-canvas-wrap lc-wrap">
+      ${LC_WILLOW_CANOPY}
       <div class="stage-hud-left">
         <div class="plothead">${legend}</div>
         ${warnHtml}
@@ -841,7 +885,7 @@ Object.assign(actions, {
     const down = [...lcDownstream(lcNodeMap(), targetId)].filter((k) => k !== targetId);
     show(
       'Before Removing Scratch Files',
-      `<p>Verify retained files, confirm all ${down.length} downstream step(s) are reviewed, and keep a separate backup before cleaning scratch space.</p>
+      `<p>Verify retained archive, ${down.length} downstream review(s), and backup before cleanup.</p>
       <p class="smalltxt mono">Archive inventory: ${esc(n.repro?.copy?.inventory || 'none')} · Step status: ${esc(n.status)}</p>
       <div class="row end pad">${btn('Back', 'lcOpenRepro', 'back', 'soft small', targetId)}</div>`,
     );

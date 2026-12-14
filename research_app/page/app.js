@@ -28,25 +28,25 @@ let state,
 const PALETTES = {
   okabe: {
     label: 'Okabe–Ito (CVD-safe · default)',
-    desc: 'Mist Blue / Soft Orchid / Warm Amber — clear opponent separation across trichromatic, deutan, protan, and tritan vision (WCAG ≥ 7:1 on dark).',
+    desc: 'Mist Blue · Orchid · Amber — CVD-safe default',
     light: { a: '#005f96', b: '#b84a00', ab: '#842d6e', sender: '#b84a00', neutral: '#6b7285', receiver: '#005f96' },
     dark: { a: '#7ab8ee', b: '#eba752', ab: '#dfa0cc', sender: '#eba752', neutral: '#8e94ab', receiver: '#7ab8ee' },
   },
   ibm: {
     label: 'IBM High-Separation (CVD-safe)',
-    desc: 'Periwinkle / Rose / Gold — high luminance separation on dense graphs with hundreds of vertices.',
+    desc: 'Periwinkle · Rose · Gold — high contrast on dense graphs',
     light: { a: '#3b4cc0', b: '#b45309', ab: '#b91c5c', sender: '#b45309', neutral: '#6b7285', receiver: '#3b4cc0' },
     dark: { a: '#88aaff', b: '#f4bd4f', ab: '#f487a0', sender: '#f4bd4f', neutral: '#8e94ab', receiver: '#88aaff' },
   },
   mono: {
     label: 'Monochrome Ink & Patterns',
-    desc: 'Pure luminance + geometric shapes + dashed edge strokes — zero reliance on hue (achromatopsia & print).',
+    desc: 'Pure luminance + shapes + dashes — hue-free',
     light: { a: '#12141e', b: '#6b7285', ab: '#3c4254', sender: '#12141e', neutral: '#6b7285', receiver: '#4c5368' },
     dark: { a: '#f2f3f8', b: '#8d93a8', ab: '#c6cbdc', sender: '#f2f3f8', neutral: '#8d93a8', receiver: '#8d93a8' },
   },
   classic: {
     label: 'Classic Slate & Teal',
-    desc: 'Navy / Amber / Teal paired with redundant geometric shapes to separate blue and teal nodes.',
+    desc: 'Navy · Amber · Teal — paired with vertex shapes',
     light: { a: '#1e4b8f', b: '#0b6b5e', ab: '#9a5406', sender: '#c96a08', neutral: '#6b7285', receiver: '#0e7490' },
     dark: { a: '#8ab8ff', b: '#68d8c7', ab: '#f0be6e', sender: '#f0be6e', neutral: '#8e94ab', receiver: '#8ab8ff' },
   },
@@ -64,7 +64,7 @@ function applyVisualPrefs() {
   if (!PALETTES[visualPrefs.palette]) visualPrefs.palette = 'okabe';
   document.body.dataset.palette = visualPrefs.palette;
   const tc = $('meta[name="theme-color"]');
-  if (tc) tc.content = document.body.classList.contains('dark') ? '#07080d' : '#f6f6f9';
+  if (tc) tc.content = document.body.classList.contains('dark') ? '#101525' : '#fafafa';
 }
 
 function getGraphPalette() {
@@ -74,11 +74,11 @@ function getGraphPalette() {
   return {
     ...cols,
     dark,
-    ink: dark ? '#ededef' : '#111113',
-    paper: dark ? '#09090b' : '#fafafa',
-    halo: dark ? 'rgba(9, 9, 11, 0.88)' : 'rgba(250, 250, 250, 0.92)',
-    edge: dark ? '#3f3f4a' : '#8a90a2',
-    unmapped: dark ? '#27272e' : '#cbd5e1',
+    ink: dark ? '#eeedfb' : '#111113',
+    paper: dark ? '#101525' : '#fafafa',
+    halo: dark ? 'rgba(16, 21, 37, 0.88)' : 'rgba(250, 250, 250, 0.92)',
+    edge: dark ? '#586084' : '#8a90a2',
+    unmapped: dark ? '#2d334f' : '#cbd5e1',
     shapes: !!visualPrefs.shapes,
     edgePatterns: !!(visualPrefs.edgePatterns || visualPrefs.palette === 'mono'),
     quietEdges: !!visualPrefs.quietEdges,
@@ -345,19 +345,37 @@ function mountAmbientStage() {
   let raf = 0,
     w = 0,
     h = 0;
-  // Deterministic calm constellation points inspired by Nebula's quiet cosmos
-  const pts = Array.from({ length: 42 }, (_, i) => {
-    const a = i * 2.399963;
-    const rad = 0.16 + 0.36 * Math.sqrt((i + 0.5) / 42);
-    return {
-      bx: 0.5 + Math.cos(a) * rad * 1.25,
-      by: 0.5 + Math.sin(a) * rad * 0.9,
-      ph: i * 1.13,
-      sp: 0.00018 + (i % 5) * 0.00004,
-      role: i % 9 === 0 ? 'ab' : i % 2 === 0 ? 'a' : 'b',
-      r: i % 9 === 0 ? 2.4 : 1.7,
-    };
+
+  // Deterministic 50%-intensity Nebula + Chimera Synth atmospheric veil:
+  // layered violet/indigo/teal cosmic mist + faint orbital filament ring + soft luminous stars
+  let seed = 104729;
+  const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const clouds = [
+    { bx: 0.34, by: 0.36, rx: 0.42, col: [112, 74, 214], a: 0.22, sp: 0.00009, ph: 0.4 },
+    { bx: 0.66, by: 0.40, rx: 0.38, col: [48, 146, 178], a: 0.17, sp: 0.00011, ph: 2.1 },
+    { bx: 0.48, by: 0.64, rx: 0.40, col: [148, 74, 152], a: 0.16, sp: 0.00008, ph: 4.0 },
+    { bx: 0.52, by: 0.48, rx: 0.30, col: [154, 142, 248], a: 0.14, sp: 0.00013, ph: 5.3 },
+  ];
+  const stars = Array.from({ length: 110 }, (_, i) => ({
+    x: rnd(),
+    y: rnd(),
+    r: 0.55 + rnd() * 1.15,
+    a: 0.18 + rnd() * 0.42,
+    ph: rnd() * Math.PI * 2,
+    tint: i % 5 === 0 ? '#9be8f7' : i % 3 === 0 ? '#d8caff' : '#eeedfb',
+  }));
+  const ringPts = Array.from({ length: 180 }, (_, i) => {
+    const theta = (i / 180) * Math.PI * 2;
+    return { theta, jit: (rnd() - 0.5) * 0.045, len: 6 + rnd() * 14, a: 0.1 + rnd() * 0.18 };
   });
+  const motes = Array.from({ length: 14 }, (_, i) => ({
+    theta: (i / 14) * Math.PI * 2 + 0.2,
+    rad: 0.24 + (i % 3) * 0.075,
+    sp: (i % 2 ? 1 : -1) * (0.000028 + (i % 4) * 0.000008),
+    role: i % 3 === 0 ? 'ab' : i % 2 === 0 ? 'a' : 'b',
+    r: 2.2 + (i % 3) * 0.7,
+  }));
+
   function resize() {
     const dpr = Math.min(2, devicePixelRatio || 1);
     w = innerWidth;
@@ -366,36 +384,92 @@ function mountAmbientStage() {
     c.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+
   function frame(t) {
     const pal = getGraphPalette();
-    const cols = { a: pal.a, b: pal.b, ab: pal.ab };
     ctx.clearRect(0, 0, w, h);
-    const coords = pts.map((p) => ({
-      x: (p.bx + Math.sin(t * p.sp + p.ph) * 0.018) * w,
-      y: (p.by + Math.cos(t * p.sp * 0.85 + p.ph) * 0.022) * h,
-      role: p.role,
-      r: p.r,
-    }));
-    const linkDist = Math.min(w, h) * 0.21;
-    ctx.lineWidth = 0.8;
-    for (let i = 0; i < coords.length; i++) {
-      for (let j = i + 1; j < coords.length; j++) {
-        const dx = coords[i].x - coords[j].x,
-          dy = coords[i].y - coords[j].y,
-          d = Math.hypot(dx, dy);
-        if (d < linkDist) {
-          ctx.strokeStyle = pal.dark ? 'rgba(184, 186, 238, 0.14)' : 'rgba(60, 68, 110, 0.1)';
-          ctx.globalAlpha = (1 - d / linkDist) * 0.55;
-          ctx.beginPath();
-          ctx.moveTo(coords[i].x, coords[i].y);
-          ctx.lineTo(coords[j].x, coords[j].y);
-          ctx.stroke();
-        }
+    const cx = w * 0.5,
+      cy = h * 0.49,
+      span = Math.min(w, h);
+
+    if (pal.dark) {
+      // 1. Soft painterly Nebula mist clouds (~50% intensity)
+      for (const cl of clouds) {
+        const x = (cl.bx + Math.sin(t * cl.sp + cl.ph) * 0.035) * w;
+        const y = (cl.by + Math.cos(t * cl.sp * 0.8 + cl.ph) * 0.03) * h;
+        const rad = cl.rx * Math.max(w, h);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+        const [r, gr, b] = cl.col;
+        g.addColorStop(0, `rgba(${r},${gr},${b},${cl.a})`);
+        g.addColorStop(0.55, `rgba(${r},${gr},${b},${(cl.a * 0.38).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(16,21,37,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // 2. Delicate Nebula orbital filament ring
+      const ringR = span * 0.37;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(204, 206, 250, 0.22)';
+      ctx.lineWidth = 0.8;
+      for (const rp of ringPts) {
+        const ang = rp.theta + t * 0.000018;
+        const rr = ringR * (1 + rp.jit);
+        const px = cx + Math.cos(ang) * rr * 1.12;
+        const py = cy + Math.sin(ang) * rr * 0.94;
+        ctx.globalAlpha = rp.a * (0.65 + 0.35 * Math.sin(ang * 2 + t * 0.0003));
+        ctx.beginPath();
+        ctx.moveTo(px - Math.sin(ang) * rp.len * 0.5, py + Math.cos(ang) * rp.len * 0.5);
+        ctx.lineTo(px + Math.sin(ang) * rp.len * 0.5, py - Math.cos(ang) * rp.len * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Pinpoint starlight dust
+      for (const s of stars) {
+        ctx.globalAlpha = s.a * (0.72 + 0.28 * Math.sin(t * 0.0007 + s.ph));
+        ctx.fillStyle = s.tint;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
-    for (const p of coords) {
-      ctx.globalAlpha = pal.dark ? 0.42 : 0.28;
-      ctx.fillStyle = cols[p.role];
+
+    // 4. Calm Chimera-inspired glowing constellation motes & hair-thin links
+    const cols = { a: pal.a, b: pal.b, ab: pal.ab };
+    const pts = motes.map((m) => {
+      const ang = m.theta + t * m.sp;
+      return {
+        x: cx + Math.cos(ang) * span * m.rad * 1.45,
+        y: cy + Math.sin(ang) * span * m.rad * 0.96,
+        col: cols[m.role],
+        r: m.r,
+      };
+    });
+    ctx.lineWidth = 0.75;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i],
+        b = pts[(i + 1) % pts.length];
+      ctx.strokeStyle = pal.dark ? 'rgba(184, 183, 255, 0.16)' : 'rgba(60, 68, 110, 0.09)';
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+      ctx.stroke();
+    }
+    for (const p of pts) {
+      if (pal.dark) {
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 7.5);
+        g.addColorStop(0, p.col);
+        g.addColorStop(1, 'rgba(16,21,37,0)');
+        ctx.globalAlpha = 0.26;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 7.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = pal.dark ? 0.68 : 0.28;
+      ctx.fillStyle = p.col;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
@@ -403,6 +477,7 @@ function mountAmbientStage() {
     ctx.globalAlpha = 1;
     if (!reduced) raf = requestAnimationFrame(frame);
   }
+
   resize();
   frame(0);
   const onResize = () => {
@@ -497,7 +572,8 @@ function startCompare() {
   view(
     'compare',
     'Home',
-    `<div class="home-stage">
+    `<canvas id="ambientCanvas" aria-hidden="true"></canvas>
+    <div class="home-stage">
       <div class="intro">
         <div class="over">Callosum · Research</div>
         <h1>Compare two knowledge graphs.</h1>
@@ -513,6 +589,7 @@ function startCompare() {
     </div>`,
     'welcome',
   );
+  mountAmbientStage();
 }
 
 function pickSlotModal(i) {
@@ -558,24 +635,24 @@ function renderPaletteModal() {
 
   show(
     'Palette & Perceptual Encoding',
-    `<p>Pair colorblind-safe palettes with geometric node shapes and edge patterns.</p>
+    `<p class="one-line">Colorblind-safe palettes with geometric shapes and edge patterns.</p>
     <div class="swatch-grid">${cards}</div>
     <div class="miniStat">
-      <strong>Non-color encodings &amp; dense-graph clarity</strong>
+      <strong>Non-color encodings</strong>
       <label class="togglechk" style="display:flex;margin-top:8px">
         <input type="checkbox" id="prefShapes" ${visualPrefs.shapes ? 'checked' : ''}>
-        <span><strong>Geometric vertex shapes</strong> — Circle (●) Vault A, Diamond (◆) Glued, Square (■) Vault B, Triangles (▲ / ▼) Spillover senders / receivers</span>
+        <span><strong>Geometric shapes</strong> — ● Vault A · ◆ Glued · ■ Vault B · ▲▼ Spillover</span>
       </label>
       <label class="togglechk" style="display:flex;margin-top:8px">
         <input type="checkbox" id="prefEdgePatterns" ${visualPrefs.edgePatterns || visualPrefs.palette === 'mono' ? 'checked' : ''} ${visualPrefs.palette === 'mono' ? 'disabled' : ''}>
-        <span><strong>Edge dash patterns</strong> — Solid Vault A, dashed Vault B, dotted cross-vault${visualPrefs.palette === 'mono' ? ' (always active in Monochrome)' : ''}</span>
+        <span><strong>Edge patterns</strong> — Solid A · dashed B · dotted cross-vault${visualPrefs.palette === 'mono' ? ' (locked on)' : ''}</span>
       </label>
       <label class="togglechk" style="display:flex;margin-top:8px">
         <input type="checkbox" id="prefQuietEdges" ${visualPrefs.quietEdges ? 'checked' : ''}>
-        <span><strong>Quiet background edges</strong> — Dim non-hovered edges on large graphs so nodes and active neighborhoods stay legible</span>
+        <span><strong>Quiet edges</strong> — Dim non-hovered edges on large graphs</span>
       </label>
     </div>
-    <div class="row end pad">${btn(dark ? 'Switch to light paper' : 'Switch to obsidian dark', 'theme', dark ? 'sun' : 'moon', 'soft small')}${btn('Done', 'close', 'tick', 'primary small')}</div>`,
+    <div class="row end pad">${btn(dark ? 'Switch to light paper' : 'Switch to nebula dark', 'theme', dark ? 'sun' : 'moon', 'soft small')}${btn('Done', 'close', 'tick', 'primary small')}</div>`,
     true,
   );
 
@@ -700,8 +777,8 @@ async function renderReproModal() {
         }</h3>
         <p>${
           held
-            ? 'A digest, code lock, or clean re-execution failed. Keep original files untouched and inspect the ledger below.'
-            : 'Unpack primary inputs into an isolated sandbox and re-run from scratch to compare outputs bit-for-bit.'
+            ? 'A digest, code lock, or clean re-run failed — inspect the ledger below.'
+            : 'Unpack primary inputs in a clean sandbox and verify outputs bit-for-bit.'
         }</p>
         <label>Select capsule (<code>.repro.json</code>) or hash-only trace (<code>.trace.json</code>)
           <input type="file" id="traceVerifyFile" accept=".json,application/json">
@@ -709,7 +786,7 @@ async function renderReproModal() {
         ${pendingTraceName ? `<p class="smalltxt mono">Loaded: ${esc(pendingTraceName)}</p>` : ''}
         <label class="togglechk" style="display:flex;margin:6px 0 10px">
           <input type="checkbox" id="reproControlsChk" ${reproRunControls ? 'checked' : ''}>
-          <span>Challenge capsule with 3 negative controls (missing file, 1-byte flip, tampered summary with intact inputs)</span>
+          <span>Challenge with 3 negative controls (missing, flipped, tampered)</span>
         </label>
         <div class="row">${btn('Re-execute from scratch & verify', 'runTraceCheck', 'tick', 'primary small')}</div>
       </section>
@@ -765,13 +842,13 @@ async function renderReproModal() {
         <strong>Local storage &amp; privacy</strong>
         <p>${
           hosted
-            ? 'Hosted demo runs strictly in browser memory with zero outbound requests after load. Download the standalone Callosum-Research.html file to keep your workspace offline.'
-            : 'Offline file mode runs 100% locally in WebAssembly (zero network calls) and stores vaults unencrypted in browser IndexedDB (Callosum-research-v1). Browser storage is neither tamper-proof nor a separate backup — export verified backups alongside your private archive.'
+            ? 'Hosted demo · in-memory only · download standalone file for offline use.'
+            : 'Offline WebAssembly · 100% local IndexedDB · export backups separately.'
         }</p>
       </div>
       <div class="miniStat">
         <strong>SHA-256 verified workspace backup (${esc(summary)})</strong>
-        <p class="smalltxt">Contains all local vaults, pair marks, blind evaluations, and Stage 1 studies (includes private note text — keep private).</p>
+        <p class="smalltxt">Vaults, marks, blind sessions, studies &amp; lifecycle trees (keep private).</p>
         <div class="row" style="margin-top:8px">${btn('Download backup', 'backupWorkspace', 'download', 'soft small')}</div>
         <label style="margin-top:10px">Restore from backup (.json)<input type="file" id="restoreFile" accept=".json,application/json"></label>
         <div class="row">${btn('Verify & restore backup', 'confirmRestore', 'upload', 'small')}</div>
@@ -979,7 +1056,7 @@ Object.assign(actions, {
   help: () =>
     show(
       'Methods & identification limits',
-      `<div class="reading"><strong>What this app can and cannot establish</strong><p>All metrics summarize the supplied static graphs and note texts locally in WebAssembly. None establishes causal influence, scientific validity, or cross-domain generalization.</p></div>
+      `<div class="reading"><strong>Scope &amp; identification limits</strong><p>Metrics summarize static graphs locally — none establishes causality.</p></div>
       <div class="tablewrap"><table>
         <thead><tr><th>Module</th><th>Exact computation</th><th>Identification limit</th></tr></thead>
         <tbody>

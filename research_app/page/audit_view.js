@@ -74,7 +74,7 @@ function renderDiagModal() {
     body = `<div class="two">
       <div class="miniStat">
         <strong>Articulation cut vertices (${d.articulation_points.length})</strong>
-        <p class="smalltxt">Vertices whose removal strictly increases the number of connected components in the undirected skeleton.</p>
+        <p class="smalltxt">Vertices whose removal splits an undirected component.</p>
         ${
           d.articulation_points.length
             ? `<p class="mono" style="margin-top:8px">${d.articulation_points.map(esc).join(' · ')}</p>`
@@ -83,7 +83,7 @@ function renderDiagModal() {
       </div>
       <div class="miniStat">
         <strong>Bridge cut edges (${s.bridge_count})</strong>
-        <p class="smalltxt">Undirected edges belonging to zero simple cycles (Tarjan lowlink &gt; discovery index).</p>
+        <p class="smalltxt">Undirected edges belonging to zero simple cycles.</p>
         ${
           d.bridges.length
             ? `<p class="mono" style="margin-top:8px">${d.bridges.map(([u, v]) => `${esc(u)} — ${esc(v)}`).join('<br>')}</p>`
@@ -149,7 +149,7 @@ function renderDiagModal() {
       </div>
       <div class="miniStat">
         <strong>Pushout-unkeyed notes (${s.unkeyed_count})</strong>
-        <p class="smalltxt">Generic front pages (index/readme/home) or duplicate basenames withheld from automatic title gluing &amp; Rule B:</p>
+        <p class="smalltxt">Generic or duplicate titles withheld from auto-gluing:</p>
         <p class="mono" style="margin-top:6px">${d.unkeyed_notes.length ? d.unkeyed_notes.map(esc).join(' · ') : 'None'}</p>
       </div>
     </div>`;
@@ -224,7 +224,7 @@ function renderDiffModal() {
   if (avail.length < 2) {
     show(
       'Two-Snapshot Structural & SHA-256 Diff',
-      `<p>Load at least two vaults or snapshots in this workspace to compare structural churn, file SHA-256 edits, and PageRank shifts.</p>
+      `<p>Load two vaults or snapshots to compare structure, SHA-256 edits, and PageRank.</p>
       <div class="row pad">${btn('Load research benchmark', 'researchExample', 'play', 'primary')}${btn('Import BibTeX / RIS / GraphML', 'openResearchImport', 'upload', 'soft')}</div>`,
     );
     return;

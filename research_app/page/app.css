@@ -42,7 +42,9 @@ body {
   --ok: #137055;
   --warn-fg: #8c5a08;
   --red: #b52f3a;
+  --serif: Georgia, 'Times New Roman', serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --shade: 0 8px 28px rgba(17, 17, 19, 0.08);
   background: var(--bg);
   color: var(--ink);
   margin: 0;
@@ -51,32 +53,39 @@ body {
 }
 body.dark {
   color-scheme: dark;
-  --bg: #09090b;
-  --paper: #0e0e11;
-  --paper-2: #141418;
-  --glass: rgba(14, 14, 17, 0.9);
-  --sheet: #101014;
-  --ink: #ededef;
-  --muted: #8b8b96;
-  --faint: #5e5e68;
-  --stroke: rgba(255, 255, 255, 0.08);
-  --stroke-strong: rgba(255, 255, 255, 0.16);
-  --accent: #a1a1aa;
+  --bg: #101525;
+  --paper: rgba(21, 26, 44, 0.78);
+  --paper-2: rgba(27, 33, 56, 0.74);
+  --glass: rgba(24, 28, 46, 0.72);
+  --sheet: #171d30;
+  --ink: #eeedfb;
+  --muted: #b2b6ce;
+  --faint: #7d84a3;
+  --stroke: rgba(191, 194, 236, 0.16);
+  --stroke-strong: rgba(191, 194, 236, 0.28);
+  --accent: #b8b7ff;
   --p: #7ab8ee;
-  --soft: rgba(255, 255, 255, 0.06);
-  --primary-bg: #ededef;
-  --primary-ink: #09090b;
-  --primary-hover: #d4d4d8;
+  --soft: rgba(184, 183, 255, 0.1);
+  --primary-bg: #b8b7ff;
+  --primary-ink: #141627;
+  --primary-hover: #cbcaff;
   --b: #eba752;
-  --mint: rgba(235, 167, 82, 0.1);
+  --mint: rgba(112, 241, 221, 0.1);
   --gold: #dfa0cc;
-  --pale: rgba(241, 207, 142, 0.08);
+  --pale: rgba(241, 207, 142, 0.1);
   --sender: #eba752;
   --neutral: #8e94ab;
   --receiver: #7ab8ee;
-  --ok: #8fd9a8;
-  --warn-fg: #e5c384;
-  --red: #f0959a;
+  --ok: #bfe8a6;
+  --warn-fg: #f1cf8e;
+  --red: #f4a3a3;
+  --shade: 0 18px 58px rgba(2, 6, 19, 0.52);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 74% 52% at 28% 16%, rgba(112, 74, 206, 0.32), transparent 60%),
+    radial-gradient(ellipse 64% 48% at 76% 26%, rgba(40, 128, 166, 0.24), transparent 58%),
+    radial-gradient(ellipse 62% 46% at 52% 88%, rgba(128, 58, 128, 0.22), transparent 60%);
+  background-attachment: fixed;
 }
 
 /* CVD-safe graph palettes (data tokens only; UI chrome stays calm monochrome + subtle lavender) */
@@ -418,11 +427,12 @@ code,
   margin-top: 14px;
 }
 .over {
-  font-size: 0.67rem;
+  font-size: 0.64rem;
   font-weight: 500;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--accent);
+  opacity: 0.9;
 }
 
 .skip {
@@ -501,12 +511,13 @@ code,
   font-weight: 500;
 }
 
-/* Centered glass pill navigation (Nebula .mode-switch) */
+/* Centered frosted glass pill navigation (Nebula .mode-switch) */
 .mode-switch {
-  padding: 2px;
+  padding: 3px;
   border: 1px solid var(--stroke);
-  border-radius: 8px;
-  background: var(--paper);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
   gap: 2px;
 }
 .mode-switch a {
@@ -515,11 +526,11 @@ code,
   gap: 5px;
   text-decoration: none;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 430;
-  padding: 4px 11px;
-  border-radius: 6px;
-  transition: background 0.14s ease, color 0.14s ease;
+  padding: 5px 12px;
+  border-radius: 999px;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   white-space: nowrap;
 }
 .mode-switch a:hover {
@@ -528,6 +539,7 @@ code,
 .mode-switch a[aria-current='page'] {
   background: var(--soft);
   color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--stroke);
 }
 .counter {
   font-family: var(--mono);
@@ -539,11 +551,13 @@ code,
 }
 .top-pill {
   border: 1px solid var(--stroke);
-  background: var(--paper);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
   color: var(--ink);
-  font-size: 0.83rem;
-  padding: 4px 11px;
-  min-height: 30px;
+  font-size: 0.82rem;
+  padding: 5px 13px;
+  min-height: 32px;
 }
 .top-pill:hover {
   background: var(--soft);
@@ -596,15 +610,17 @@ main.welcome {
   margin-bottom: 12px;
 }
 .intro h1 {
-  font-size: clamp(1.9rem, 3.6vw, 2.75rem);
-  font-weight: 350;
-  letter-spacing: -0.038em;
-  line-height: 1.1;
+  font-family: var(--serif);
+  font-size: clamp(2.1rem, 3.8vw, 3.1rem);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-shadow: 0 2px 24px rgba(4, 6, 16, 0.55);
 }
 .intro p {
   margin: 12px auto 0;
-  font-size: 0.92rem;
-  max-width: 440px;
+  font-size: 0.9rem;
+  max-width: 520px;
   color: var(--muted);
 }
 
@@ -616,18 +632,20 @@ main.welcome {
   align-items: stretch;
 }
 .slot {
-  background: var(--paper);
+  background: var(--glass);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--stroke);
-  border-radius: 10px;
-  padding: 15px 16px;
+  border-radius: 16px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 9px;
   min-width: 0;
-  transition: border-color 0.16s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .slot:hover {
   border-color: var(--stroke-strong);
+  box-shadow: 0 10px 30px rgba(2, 6, 19, 0.28);
 }
 .slot-head {
   display: flex;
@@ -678,19 +696,21 @@ main.welcome {
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 3px;
-  padding: 4px 5px;
+  gap: 2px;
+  padding: 5px 7px;
   border: 1px solid var(--stroke);
-  background: var(--paper);
-  border-radius: 10px;
+  background: var(--glass);
+  backdrop-filter: blur(22px);
+  border-radius: 18px;
+  box-shadow: var(--shade);
 }
 .dock button {
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 5px 10px;
+  border-radius: 11px;
+  padding: 5px 9px;
   min-height: 30px;
-  font-size: 0.83rem;
+  font-size: 0.81rem;
   color: var(--muted);
 }
 .dock button:hover:not(:disabled) {
@@ -701,7 +721,7 @@ main.welcome {
 .dock button.primary {
   background: var(--primary-bg);
   color: var(--primary-ink);
-  border-radius: 6px;
+  border-radius: 12px;
 }
 .dock button.primary:hover:not(:disabled) {
   background: var(--primary-hover);
@@ -917,7 +937,7 @@ main.spatial.drawer-collapsed .stage-dock-wrap {
   opacity: 1;
 }
 
-/* Floating frosted-glass right inspector drawer (Reflect/Bear clean typography) */
+/* Floating frosted-glass right inspector drawer (Nebula glass + clean typography) */
 .inspector {
   position: absolute;
   top: 12px;
@@ -927,9 +947,11 @@ main.spatial.drawer-collapsed .stage-dock-wrap {
   z-index: 8;
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
+  border-radius: 16px;
   border: 1px solid var(--stroke);
-  background: var(--paper);
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--shade);
   overflow: hidden;
   transition: transform 0.2s ease, opacity 0.16s ease;
 }
@@ -1456,28 +1478,50 @@ pre {
   font-size: 0.84rem;
 }
 
-/* Palette swatch cards */
+/* Palette swatch cards — crisp single-line descriptions */
 .swatch-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 12px 0;
+  gap: 8px;
+  margin: 10px 0 12px;
 }
 .swatch-btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
-  padding: 13px 15px;
+  gap: 4px;
+  padding: 11px 14px;
   border-radius: 14px;
   border: 1px solid var(--stroke);
   background: var(--paper-2);
   text-align: left;
   width: 100%;
+  min-width: 0;
+}
+.swatch-btn small {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 .swatch-btn.active {
   border-color: var(--accent);
   background: var(--soft);
+  box-shadow: 0 0 0 1px rgba(184, 183, 255, 0.22);
+}
+.one-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.card > p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .swatch-dots {
   display: inline-flex;
@@ -1649,8 +1693,27 @@ svg.spillmap {
   padding-top: 14px;
   border-top: 1px solid var(--stroke);
 }
-/* Stage 2 Lifecycle DAG */
+/* Stage 2 Lifecycle DAG — Tree of Life Cycle nocturnal canopy & glowing nodes */
+body.dark .stage-canvas-wrap.lc-wrap {
+  background:
+    radial-gradient(ellipse at 42% 84%, rgba(34, 62, 104, 0.52), transparent 46%),
+    radial-gradient(ellipse at 42% 45%, rgba(66, 37, 101, 0.56), rgba(29, 28, 71, 0.72) 56%, #0a122a 92%);
+}
+.lc-canopy {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.46;
+  z-index: 0;
+}
+body:not(.dark) .lc-canopy {
+  opacity: 0.12;
+}
 .lc-stage {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   overflow: auto;
@@ -1661,26 +1724,37 @@ main.spatial.drawer-collapsed .lc-stage {
   padding-right: 24px;
 }
 .lc-svg {
+  position: relative;
+  z-index: 1;
   display: block;
   min-width: 100%;
   min-height: 100%;
 }
 .lc-edge {
   fill: none;
-  stroke: var(--stroke-strong);
-  stroke-width: 1.3;
+  stroke: rgba(173, 172, 220, 0.46);
+  stroke-width: 1.5;
   transition: stroke 0.14s, opacity 0.14s;
 }
+body:not(.dark) .lc-edge {
+  stroke: var(--stroke-strong);
+}
 .lc-edge.hi {
+  stroke: #ead2ff;
+  stroke-width: 2.2;
+}
+body:not(.dark) .lc-edge.hi {
   stroke: var(--p);
-  stroke-width: 2;
 }
 .lc-edge.impact {
+  stroke: #70f1dd;
+  stroke-width: 2.2;
+}
+body:not(.dark) .lc-edge.impact {
   stroke: var(--warn-fg);
-  stroke-width: 2;
 }
 .lc-edge.dim {
-  opacity: 0.2;
+  opacity: 0.18;
 }
 .lc-node {
   cursor: pointer;
@@ -1689,12 +1763,22 @@ main.spatial.drawer-collapsed .lc-stage {
   fill: var(--paper);
   stroke: var(--stroke-strong);
   stroke-width: 1;
-  transition: stroke 0.14s, fill 0.14s;
+  transition: stroke 0.16s, fill 0.16s, filter 0.16s;
+}
+body.dark .lc-node rect {
+  fill: rgba(24, 27, 59, 0.88);
+  stroke: rgba(139, 141, 200, 0.62);
 }
 .lc-node:hover rect,
 .lc-node.sel rect {
   stroke: var(--ink);
   fill: var(--paper-2);
+}
+body.dark .lc-node:hover rect,
+body.dark .lc-node.sel rect {
+  fill: rgba(66, 51, 118, 0.92);
+  stroke: #f4e3ff;
+  filter: drop-shadow(0 0 12px rgba(189, 140, 255, 0.48));
 }
 .lc-node.st-checked rect {
   stroke: var(--ok);
@@ -1753,18 +1837,30 @@ main.spatial.drawer-collapsed .lc-stage {
   background: transparent;
   margin: 0;
 }
+.lc-wrap .dock {
+  flex-wrap: nowrap;
+  gap: 1px;
+  padding: 4px 6px;
+}
+.lc-wrap .dock button {
+  padding: 4px 7px;
+  gap: 4px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
 .lc-slider {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   color: var(--muted);
-  padding: 0 6px;
+  padding: 0 5px;
+  white-space: nowrap;
 }
 .lc-slider input[type='range'] {
-  width: 96px;
-  accent-color: var(--ink);
+  width: 60px;
+  accent-color: var(--accent);
 }
 .lc-strip {
   display: flex;
@@ -1815,24 +1911,27 @@ main.spatial.drawer-collapsed .lc-stage {
 /* Frosted glass rounded modal sheets (Nebula .sheet) */
 dialog.sheet {
   border: 1px solid var(--stroke-strong);
-  border-radius: 12px;
-  padding: 22px 24px;
-  max-width: 540px;
-  width: min(540px, calc(100vw - 28px));
+  border-radius: 22px;
+  padding: 24px 26px;
+  max-width: 560px;
+  width: min(560px, calc(100vw - 28px));
   max-height: min(88svh, 820px);
   overflow-y: auto;
   background: var(--sheet);
   color: var(--ink);
+  box-shadow: var(--shade);
 }
 dialog.sheet.wide {
   max-width: 840px;
   width: min(840px, calc(100vw - 28px));
 }
 dialog.sheet::backdrop {
-  background: rgba(5, 5, 7, 0.72);
+  background: rgba(6, 11, 22, 0.62);
+  backdrop-filter: blur(10px);
 }
 dialog.sheet h2 {
-  font-size: 1.18rem;
+  font-family: var(--serif);
+  font-size: 1.38rem;
   font-weight: 400;
   letter-spacing: -0.02em;
 }

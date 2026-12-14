@@ -147,7 +147,7 @@ function renderVenueCard(v, i) {
     ${item('implication', 'Concrete methodological or reporting requirement imposed by this outlet', 'area')}
     <details>
       <summary>SHA-256 local guideline snapshot</summary>
-      <p>Hash a saved local copy of the venue’s instructions so policy drift can be audited without uploading external files.</p>
+      <p>Hash a local guideline file to audit policy drift offline.</p>
       <label>Guideline file<input type="file" data-policy="${i}"></label>
       <p class="mono smalltxt" id="hash${i}">${esc(v.snapshot ? 'SHA-256: ' + v.snapshot : 'No file hashed yet.')}</p>
     </details>
@@ -157,10 +157,10 @@ function renderVenueCard(v, i) {
 function renderOutletsStep() {
   venueCounts = [];
   return `<h2>Audience, primary manuscript target &amp; venue policies</h2>
-    <p>Designate exactly one primary manuscript target (with verified guideline URL, policy summary, check date, and zero active blocking barriers) alongside companion code/data or preprint channels.</p>
+    <p>Designate one primary manuscript target with verified rules and zero active barriers.</p>
     <details ${q.counts.length ? 'open' : ''}>
       <summary>Tally candidate journals from an RIS / CSV / TSV bibliography export</summary>
-      <p>Deduplicates records by DOI (or normalized title when DOI is absent) and counts venue occurrences.</p>
+      <p>Deduplicates by DOI or normalized title and tallies venue counts.</p>
       <label>Bibliography export<input type="file" id="litFile" accept=".csv,.tsv,.ris,.txt"></label>
       ${btn('Count venues', 'literature', 'list', 'soft small')}
       ${q.counts
@@ -209,7 +209,7 @@ function renderStudyDraft() {
         q.choice,
       )}</select></label>
       ${renderStudyFields('author decision')}
-      <p class="smalltxt">Modifying substantive upstream fields after signing a decision automatically clears the decision until re-confirmed.</p>
+      <p class="smalltxt">Editing substantive upstream fields clears a signed decision until re-confirmed.</p>
       <div id="gaps"></div>`,
   ];
 
