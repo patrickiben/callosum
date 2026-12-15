@@ -202,6 +202,8 @@ function mountMeadowAmbient() {
   const c = $('#meadowAmbient');
   if (!c) return;
   const ctx = c.getContext('2d');
+  const fg = $('#ideaFireflies');
+  const fctx = fg ? fg.getContext('2d') : null;
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0,
     w = 0,
@@ -213,14 +215,138 @@ function mountMeadowAmbient() {
     { bx: 0.76, by: 0.36, rx: 0.36, light: [72, 192, 164], dark: [44, 138, 170], la: 0.08, da: 0.1, sp: 0.00008, ph: 2.3 },
     { bx: 0.5, by: 0.72, rx: 0.36, light: [244, 178, 128], dark: [148, 76, 144], la: 0.08, da: 0.08, sp: 0.00006, ph: 4.1 },
   ];
-  const motes = Array.from({ length: 34 }, (_, i) => ({
+  const motes = Array.from({ length: 30 }, (_, i) => ({
     x: rnd(),
     y: rnd(),
-    r: 1.2 + rnd() * 1.9,
-    sp: 0.00018 + rnd() * 0.00018,
+    r: 1.1 + rnd() * 1.6,
+    sp: 0.00018 + rnd() * 0.00016,
     ph: rnd() * Math.PI * 2,
     col: ['#f4be4f', '#f08fb3', '#6aaee8', '#9e8cf5', '#58b691'][i % 5],
   }));
+  // 9 curated foreground firefly idea-lightbulbs drifting lazily across the meadow pavilion (clear of the headline)
+  const fireflies = [
+    { cx: 0.14, cy: 0.23, ax: 0.07, ay: 0.055, fx: 0.00024, fy: 0.00031, phx: 0.4, phy: 1.1, psp: 0.00145, pph: 0.3, sc: 1.02, hue: 'gold' },
+    { cx: 0.86, cy: 0.22, ax: 0.07, ay: 0.05, fx: 0.00021, fy: 0.00028, phx: 2.2, phy: 0.5, psp: 0.0013, pph: 1.9, sc: 0.96, hue: 'amber' },
+    { cx: 0.25, cy: 0.44, ax: 0.075, ay: 0.065, fx: 0.00019, fy: 0.00026, phx: 4.1, phy: 2.4, psp: 0.00155, pph: 3.1, sc: 0.88, hue: 'gold' },
+    { cx: 0.75, cy: 0.46, ax: 0.075, ay: 0.065, fx: 0.00023, fy: 0.00022, phx: 1.3, phy: 3.8, psp: 0.00125, pph: 0.9, sc: 0.92, hue: 'honey' },
+    { cx: 0.73, cy: 0.15, ax: 0.06, ay: 0.032, fx: 0.00018, fy: 0.0003, phx: 5.0, phy: 0.9, psp: 0.0014, pph: 4.2, sc: 0.8, hue: 'gold' },
+    { cx: 0.17, cy: 0.69, ax: 0.07, ay: 0.06, fx: 0.00022, fy: 0.00027, phx: 2.9, phy: 4.5, psp: 0.0016, pph: 2.4, sc: 0.96, hue: 'amber' },
+    { cx: 0.83, cy: 0.67, ax: 0.07, ay: 0.06, fx: 0.0002, fy: 0.00029, phx: 0.8, phy: 2.0, psp: 0.00135, pph: 5.1, sc: 1.0, hue: 'gold' },
+    { cx: 0.36, cy: 0.83, ax: 0.09, ay: 0.048, fx: 0.00017, fy: 0.00025, phx: 3.6, phy: 1.4, psp: 0.0015, pph: 1.4, sc: 0.88, hue: 'honey' },
+    { cx: 0.63, cy: 0.82, ax: 0.09, ay: 0.05, fx: 0.00025, fy: 0.00021, phx: 5.6, phy: 3.2, psp: 0.0012, pph: 3.8, sc: 0.82, hue: 'amber' },
+  ];
+  function fireflyPos(f, t) {
+    const x =
+      (f.cx + Math.sin(t * f.fx + f.phx) * f.ax + Math.sin(t * f.fx * 1.73 + f.phy) * f.ax * 0.34) * w;
+    const y =
+      (f.cy + Math.cos(t * f.fy + f.phy) * f.ay + Math.sin(t * f.fy * 1.41 + f.phx) * f.ay * 0.36) * h;
+    return [x, y];
+  }
+  function drawIdeaBulb(g, x, y, tilt, sc, pulse, dark, hue) {
+    const glowR = (dark ? 26 : 22) * sc * (0.68 + 0.52 * pulse);
+    const coreWarm = hue === 'amber' ? [255, 198, 92] : hue === 'honey' ? [255, 224, 126] : [255, 214, 102];
+
+    // 1. Soft breathing firefly lantern halo
+    g.save();
+    if (dark) g.globalCompositeOperation = 'lighter';
+    const aura = g.createRadialGradient(x, y - 2 * sc, 1, x, y - 2 * sc, glowR);
+    aura.addColorStop(0, `rgba(255, 249, 214, ${(dark ? 0.24 + 0.42 * pulse : 0.16 + 0.26 * pulse).toFixed(3)})`);
+    aura.addColorStop(0.36, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, ${(dark ? 0.14 + 0.28 * pulse : 0.09 + 0.17 * pulse).toFixed(3)})`);
+    aura.addColorStop(1, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, 0)`);
+    g.fillStyle = aura;
+    g.beginPath();
+    g.arc(x, y - 2 * sc, glowR, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    // 2. Sculpted miniature glass idea lightbulb
+    g.save();
+    g.translate(x, y);
+    g.rotate(tilt);
+    g.scale(sc, sc);
+    const bodyAlpha = dark ? 0.62 + 0.36 * pulse : 0.56 + 0.36 * pulse;
+    g.globalAlpha = bodyAlpha;
+
+    // Subtle peak-swell "idea" radiance ticks around bulb crown
+    if (pulse > 0.35) {
+      const rayA = ((pulse - 0.35) / 0.65) * (dark ? 0.68 : 0.52);
+      g.save();
+      g.strokeStyle = dark ? `rgba(255, 236, 168, ${rayA.toFixed(3)})` : `rgba(218, 146, 36, ${rayA.toFixed(3)})`;
+      g.lineWidth = 0.85;
+      g.lineCap = 'round';
+      for (let i = -2; i <= 2; i++) {
+        const ang = -Math.PI / 2 + i * 0.44;
+        const r1 = 8.4;
+        const r2 = 10.6 + 1.4 * pulse;
+        g.beginPath();
+        g.moveTo(Math.cos(ang) * r1, -2.2 + Math.sin(ang) * r1);
+        g.lineTo(Math.cos(ang) * r2, -2.2 + Math.sin(ang) * r2);
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    // Classic teardrop Edison bulb envelope
+    g.beginPath();
+    g.moveTo(0, -8.5);
+    g.bezierCurveTo(4.7, -8.5, 6.2, -4.4, 5.2, -1.1);
+    g.bezierCurveTo(4.5, 1.3, 2.8, 2.3, 2.5, 4.3);
+    g.lineTo(-2.5, 4.3);
+    g.bezierCurveTo(-2.8, 2.3, -4.5, 1.3, -5.2, -1.1);
+    g.bezierCurveTo(-6.2, -4.4, -4.7, -8.5, 0, -8.5);
+    g.closePath();
+
+    const glass = g.createRadialGradient(-1.2, -3.5, 0.5, 0, -2, 8.2);
+    glass.addColorStop(0, dark ? `rgba(255, 253, 234, ${(0.72 + 0.28 * pulse).toFixed(3)})` : `rgba(255, 252, 224, ${(0.88 + 0.12 * pulse).toFixed(3)})`);
+    glass.addColorStop(0.55, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, ${(dark ? 0.56 + 0.34 * pulse : 0.62 + 0.28 * pulse).toFixed(3)})`);
+    glass.addColorStop(1, dark ? 'rgba(232, 158, 56, 0.30)' : 'rgba(218, 146, 40, 0.34)');
+    g.fillStyle = glass;
+    g.fill();
+    g.strokeStyle = dark
+      ? `rgba(255, 238, 178, ${(0.52 + 0.36 * pulse).toFixed(3)})`
+      : `rgba(182, 118, 24, ${(0.44 + 0.32 * pulse).toFixed(3)})`;
+    g.lineWidth = 0.85;
+    g.stroke();
+
+    // Glowing inner miniature tungsten filament
+    g.beginPath();
+    g.moveTo(-1.3, 3.8);
+    g.lineTo(-1.1, -0.8);
+    g.quadraticCurveTo(0, -2.7, 1.1, -0.8);
+    g.lineTo(1.3, 3.8);
+    g.strokeStyle = dark
+      ? `rgba(255, 255, 244, ${(0.55 + 0.45 * pulse).toFixed(3)})`
+      : `rgba(216, 124, 16, ${(0.55 + 0.4 * pulse).toFixed(3)})`;
+    g.lineWidth = 0.78;
+    g.lineCap = 'round';
+    g.stroke();
+
+    // Tiny upper-left glass specular gleam
+    g.beginPath();
+    g.ellipse(-2.1, -4.6, 1.05, 2.0, -0.42, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255, 255, 255, 0.58)';
+    g.fill();
+
+    // Warm brushed-brass screw cap & base threads
+    g.fillStyle = dark ? '#c29a58' : '#a87d3c';
+    g.beginPath();
+    g.roundRect(-2.35, 4.3, 4.7, 2.8, [0.5, 0.5, 1.3, 1.3]);
+    g.fill();
+    g.strokeStyle = dark ? 'rgba(42, 30, 14, 0.55)' : 'rgba(92, 62, 18, 0.48)';
+    g.lineWidth = 0.55;
+    g.beginPath();
+    g.moveTo(-2.1, 5.3);
+    g.lineTo(2.1, 5.3);
+    g.moveTo(-1.9, 6.25);
+    g.lineTo(1.9, 6.25);
+    g.stroke();
+    g.fillStyle = dark ? '#7e6132' : '#735324';
+    g.beginPath();
+    g.arc(0, 7.45, 0.95, 0, Math.PI * 2);
+    g.fill();
+
+    g.restore();
+  }
   function resize() {
     const dpr = Math.min(2, devicePixelRatio || 1);
     w = innerWidth;
@@ -228,6 +354,11 @@ function mountMeadowAmbient() {
     c.width = w * dpr;
     c.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (fg && fctx) {
+      fg.width = w * dpr;
+      fg.height = h * dpr;
+      fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
   function frame(t) {
     const dark = document.body.classList.contains('dark');
@@ -265,13 +396,42 @@ function mountMeadowAmbient() {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Foreground firefly idea-lightbulbs with subtle organic pulsing glow & wake sparkles
+    if (fctx) {
+      fctx.clearRect(0, 0, w, h);
+      const count = w < 640 ? 5 : fireflies.length;
+      for (let i = 0; i < count; i++) {
+        const f = fireflies[i];
+        const [fx, fy] = fireflyPos(f, t);
+        const [px, py] = fireflyPos(f, t - 260);
+        const vx = fx - px;
+        const tilt = Math.max(-0.26, Math.min(0.26, vx * 0.022 + Math.sin(t * 0.0009 + f.phx) * 0.08));
+        // Natural firefly swell curve: soft ember rest -> warm luminous pulse
+        const wave = 0.5 + 0.5 * Math.sin(t * f.psp + f.pph);
+        const pulse = Math.pow(wave, 2.2);
+
+        // Whisper-soft fading golden wake dust behind moving bulb
+        for (let k = 1; k <= 3; k++) {
+          const [tx, ty] = fireflyPos(f, t - k * 340);
+          fctx.globalAlpha = (dark ? 0.28 : 0.2) * (1 - k * 0.26) * (0.3 + 0.7 * pulse);
+          fctx.fillStyle = dark ? '#ffe694' : '#e09a2b';
+          fctx.beginPath();
+          fctx.arc(tx, ty + 2, (1.55 - k * 0.32) * f.sc, 0, Math.PI * 2);
+          fctx.fill();
+        }
+        fctx.globalAlpha = 1;
+        drawIdeaBulb(fctx, fx, fy, tilt, f.sc, pulse, dark, f.hue);
+      }
+    }
+
     if (!reduced) raf = requestAnimationFrame(frame);
   }
   resize();
-  frame(0);
+  frame(reduced ? 3400 : 0);
   const onResize = () => {
     resize();
-    if (reduced) frame(0);
+    if (reduced) frame(3400);
   };
   window.addEventListener('resize', onResize);
   meadowStop = () => {
@@ -545,7 +705,8 @@ function start() {
     <div class="intro"><div class="over">Explore</div><h1>Find common ground</h1><p>Put two maps side by side to spot shared interests and new ideas.</p></div>
     <div class="stage dotted"><div class="leftart">${art('left')}</div><div class="rightart">${art('right')}</div><div class="pairpick">${picker(0)}<img width="44" height="44" alt="and" src="/icon.svg">${picker(1)}</div>
     <div class="row center"><div class="dock" role="toolbar" aria-label="Workspace actions">${dockHtml}</div></div>
-    <p class="truth">100% private in your browser · Maya &amp; Leo’s example is fictional</p></div>`,
+    <p class="truth">100% private in your browser · Maya &amp; Leo’s example is fictional</p></div>
+    <canvas id="ideaFireflies" aria-hidden="true"></canvas>`,
     'welcome',
   );
   mountMeadowAmbient();
