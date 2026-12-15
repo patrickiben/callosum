@@ -236,8 +236,9 @@ function mountMeadowAmbient() {
     { cx: 0.63, cy: 0.82, ax: 0.09, ay: 0.05, fx: 0.00025, fy: 0.00021, phx: 5.6, phy: 3.2, psp: 0.0012, pph: 3.8, sc: 0.82, hue: 'amber' },
   ];
   function fireflyPos(f, t) {
+    const cx = w < 640 && f.cy < 0.3 ? (f.cx < 0.5 ? 0.08 : 0.92) : f.cx;
     const x =
-      (f.cx + Math.sin(t * f.fx + f.phx) * f.ax + Math.sin(t * f.fx * 1.73 + f.phy) * f.ax * 0.34) * w;
+      (cx + Math.sin(t * f.fx + f.phx) * f.ax + Math.sin(t * f.fx * 1.73 + f.phy) * f.ax * 0.34) * w;
     const y =
       (f.cy + Math.cos(t * f.fy + f.phy) * f.ay + Math.sin(t * f.fy * 1.41 + f.phx) * f.ay * 0.36) * h;
     return [x, y];
@@ -536,7 +537,7 @@ function art(side = 'left') {
         <path d="M180 360 Q176 322 162 296" stroke-width="1.4"/>
         <path d="M236 360 Q244 318 260 288" stroke-width="1.5"/>
         <path d="M306 360 Q314 312 332 284" stroke-width="1.4"/>
-        <path d="M366 360 Q360 326 372 300" stroke-width="1.2"/>
+        <path d="M350 360 Q346 326 359 300" stroke-width="1.2"/>
       </g>
       <!-- Rose peony wildflower stem -->
       <g class="meadow-stem">
@@ -567,8 +568,8 @@ function art(side = 'left') {
       </g>
       <!-- Tiny forget-me-not sprig -->
       <g class="meadow-stem alt">
-        <path d="M356 360 Q358 310 348 268" fill="none" stroke="#53a88a" stroke-width="1.5" stroke-linecap="round"/>
-        ${petalBloom(348, 268, 8.8, 5, 'gForget', '#f4c84c', '#fff6cc')}
+        <path d="M344 360 Q347 310 338 268" fill="none" stroke="#53a88a" stroke-width="1.5" stroke-linecap="round"/>
+        ${petalBloom(338, 268, 8.8, 5, 'gForget', '#f4c84c', '#fff6cc')}
       </g>
       <!-- Shaded golden bumblebee + gossamer pollen arc -->
       <path d="M188 124 Q232 98 268 134 Q290 156 312 164" fill="none" stroke="#e8b243" stroke-width="1.15" stroke-dasharray="2.5 4.5" opacity="0.58"/>
@@ -599,7 +600,7 @@ function art(side = 'left') {
         <circle cx="1.3" cy="-8.0" r="0.8" fill="#a8f5f0"/>
       </g></g>
       <!-- Cozy terracotta-shell garden snail -->
-      <g transform="translate(248 338)">
+      <g transform="translate(248 349)">
         <path d="M-18 8 Q0 11.5 22 7.5 Q26 2 18 0 Q6 2.5 -14 2.5 Q-20 4.5 -18 8Z" fill="#7fc6a7"/>
         <circle cx="1.5" cy="-2.5" r="10.8" fill="url(#gShell)"/>
         <path d="M1.5 -2.5 m-5.8 0 a5.8 5.8 0 1 1 10.6 1.8 a3.8 3.8 0 1 1 -6.8 -0.8 a1.8 1.8 0 1 1 2.8 0" fill="none" stroke="#8a4b24" stroke-width="1.35" stroke-linecap="round" opacity="0.82"/>
@@ -621,7 +622,7 @@ function art(side = 'left') {
     </defs>
     <!-- Whispering organic grass blades anchoring left meadow -->
     <g fill="none" stroke="url(#gLeafL)" stroke-linecap="round" opacity="0.44">
-      <path d="M22 360 Q28 320 14 294" stroke-width="1.3"/>
+      <path d="M32 360 Q36 320 22 294" stroke-width="1.3"/>
       <path d="M74 360 Q64 316 50 286" stroke-width="1.5"/>
       <path d="M148 360 Q158 318 176 290" stroke-width="1.4"/>
       <path d="M204 360 Q208 328 220 304" stroke-width="1.2"/>
@@ -674,7 +675,7 @@ function art(side = 'left') {
       <path d="M9.6 -1.8 L12.5 -3.6 M9.6 1.8 L12.5 3.6" stroke="#26283d" stroke-width="0.95" stroke-linecap="round"/>
     </g>
     <!-- Friendly shaded green caterpillar -->
-    <g transform="translate(86 338)">
+    <g transform="translate(86 351)">
       <circle cx="-15.5" cy="3.8" r="4.3" fill="#77cf8e"/>
       <circle cx="-8.8" cy="1.2" r="4.8" fill="#63c27f"/>
       <circle cx="-1.2" cy="2.0" r="5.0" fill="#77cf8e"/>
@@ -685,6 +686,202 @@ function art(side = 'left') {
       <path d="M7.5 1.8 Q9.3 3.1 11.0 1.7" stroke="#23263a" stroke-width="0.95" fill="none" stroke-linecap="round"/>
       <path d="M7.8 -5 L9.8 -9.5 M5.2 -5 L5.0 -9.5" stroke="#4ea068" stroke-width="1.0" stroke-linecap="round"/>
     </g>
+  </svg>`;
+}
+function rootSystem() {
+  // Smooth Catmull-Rom sampler -> variable-width tapered botanical root polygon
+  const sampleSpline = (pts, perSeg = 10) => {
+    const out = [];
+    const n = pts.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(n - 1, i + 2)];
+      const steps = i === n - 2 ? perSeg : perSeg;
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const x =
+          0.5 *
+          (2 * p1[0] +
+            (-p0[0] + p2[0]) * t +
+            (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+            (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+        const y =
+          0.5 *
+          (2 * p1[1] +
+            (-p0[1] + p2[1]) * t +
+            (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+            (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+        out.push([x, y]);
+      }
+    }
+    out.push(pts[n - 1]);
+    return out;
+  };
+  const taperRoot = (pts, w0, w1, fill, op = 0.88, collar = false) => {
+    const sp = sampleSpline(pts, 10);
+    const lens = [0];
+    for (let i = 1; i < sp.length; i++) {
+      lens.push(lens[i - 1] + Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]));
+    }
+    const total = lens[lens.length - 1] || 1;
+    const left = [];
+    const right = [];
+    for (let i = 0; i < sp.length; i++) {
+      const prev = sp[Math.max(0, i - 1)];
+      const next = sp[Math.min(sp.length - 1, i + 1)];
+      let dx = next[0] - prev[0];
+      let dy = next[1] - prev[1];
+      const mag = Math.hypot(dx, dy) || 1;
+      dx /= mag;
+      dy /= mag;
+      const nx = -dy;
+      const ny = dx;
+      const u = lens[i] / total;
+      let hw = 0.5 * (w0 * Math.pow(1 - u, 1.18) + w1 * u);
+      if (collar && u < 0.085) hw *= 1 + 0.34 * Math.pow(1 - u / 0.085, 2);
+      left.push(`${(sp[i][0] + nx * hw).toFixed(1)},${(sp[i][1] + ny * hw).toFixed(1)}`);
+      right.push(`${(sp[i][0] - nx * hw).toFixed(1)},${(sp[i][1] - ny * hw).toFixed(1)}`);
+    }
+    right.reverse();
+    return `<path d="M${left[0]} L${left.slice(1).join(' L')} L${right.join(' L')} Z" fill="${fill}" opacity="${op}"/>`;
+  };
+  const hair = (d, cls, w = 0.72, op = 0.52) =>
+    `<path d="${d}" fill="none" class="${cls}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+
+  // Exact linear alignment with .leftart (0..33% -> 0..396) and .rightart (67..100% -> 804..1200)
+  // Left stems: grass 33.3, wisteria 47.9, grass 77.1, poppy 87.5, buttercup 131.3, grass 154.2, bluebell 175.1, grass 212.6
+  // Right stems: grass 991.6, marigold 1024.9, grass 1049.9, peony 1108.3, grass 1122.9, lavender 1150.0, forget-me-not 1162.5, grass 1168.7
+  const leftMain = [
+    // Coral poppy hero root + organic taproot forks + counter-braiding runners
+    taperRoot([[87.5, 0], [89, 21], [116, 46], [190, 58], [302, 42], [426, 60], [540, 44], [648, 59], [738, 47]], 3.0, 0.3, 'url(#gRootL)', 0.9, true),
+    taperRoot([[114, 44], [100, 78], [118, 108], [156, 130], [206, 136]], 1.75, 0.22, 'url(#gRootL)', 0.78),
+    taperRoot([[110, 74], [86, 98], [74, 122]], 0.95, 0.18, 'url(#gRootL)', 0.58),
+    taperRoot([[298, 43], [376, 30], [478, 43], [582, 30], [674, 41]], 1.38, 0.22, 'url(#gRootL)', 0.76),
+    taperRoot([[424, 59], [506, 80], [602, 88], [696, 74]], 1.18, 0.2, 'url(#gRootL)', 0.7),
+    // Organic downward anchoring forks along left runners
+    taperRoot([[256, 52], [272, 76], [262, 102]], 0.95, 0.18, 'url(#gRootL)', 0.56),
+    taperRoot([[466, 42], [486, 68], [504, 96]], 0.9, 0.16, 'url(#gRootL)', 0.54),
+    // Wisteria sweeping anchor & long lower runner
+    taperRoot([[47.9, 0], [50, 24], [72, 54], [138, 78], [248, 88], [382, 73], [516, 61], [634, 75]], 2.45, 0.28, 'url(#gRootL)', 0.86, true),
+    taperRoot([[51, 24], [38, 56], [24, 84], [18, 108]], 1.35, 0.2, 'url(#gRootL)', 0.7),
+    taperRoot([[138, 78], [202, 102], [286, 114], [372, 107], [446, 115]], 1.12, 0.2, 'url(#gRootL)', 0.62),
+    // Buttercup branching runner
+    taperRoot([[131.3, 0], [137, 23], [174, 37], [254, 30], [354, 47], [464, 34], [568, 53], [648, 45]], 2.0, 0.26, 'url(#gRootL)', 0.82, true),
+    taperRoot([[137, 23], [150, 56], [182, 82], [224, 96]], 1.08, 0.18, 'url(#gRootL)', 0.64),
+    // Sky bluebell upper reach + diving lateral
+    taperRoot([[175.1, 0], [185, 16], [232, 25], [326, 20], [434, 31], [546, 22], [632, 35]], 2.15, 0.26, 'url(#gRootL)', 0.84, true),
+    taperRoot([[185, 16], [206, 44], [258, 70], [344, 86], [440, 96], [534, 99]], 1.32, 0.2, 'url(#gRootL)', 0.66),
+    // Left grass fibrous rootlets
+    taperRoot([[33.3, 0], [32, 17], [24, 38], [16, 56]], 1.1, 0.18, 'url(#gRootL)', 0.6, true),
+    taperRoot([[33.3, 0], [38, 15], [46, 33], [52, 49]], 0.82, 0.16, 'url(#gRootL)', 0.5),
+    taperRoot([[77.1, 0], [74, 18], [64, 40], [54, 58]], 1.12, 0.18, 'url(#gRootL)', 0.58, true),
+    taperRoot([[154.2, 0], [156, 17], [165, 38], [184, 54]], 1.08, 0.18, 'url(#gRootL)', 0.58, true),
+    taperRoot([[212.6, 0], [218, 16], [236, 34], [264, 46]], 1.02, 0.18, 'url(#gRootL)', 0.56, true),
+  ].join('');
+
+  const rightMain = [
+    // Rose peony hero root + asymmetric taproot depth + counter-braiding runners
+    taperRoot([[1108.3, 0], [1106, 19], [1078, 44], [998, 56], [886, 46], [762, 59], [646, 42], [538, 57], [448, 49]], 3.0, 0.3, 'url(#gRootR)', 0.9, true),
+    taperRoot([[1080, 44], [1095, 74], [1076, 102], [1038, 120], [988, 126]], 1.72, 0.22, 'url(#gRootR)', 0.78),
+    taperRoot([[1088, 72], [1114, 96], [1124, 118]], 0.95, 0.18, 'url(#gRootR)', 0.58),
+    taperRoot([[890, 46], [812, 35], [710, 48], [604, 34], [510, 45]], 1.38, 0.22, 'url(#gRootR)', 0.76),
+    taperRoot([[766, 58], [682, 80], [586, 84], [490, 72]], 1.18, 0.2, 'url(#gRootR)', 0.7),
+    // Organic downward anchoring forks along right runners
+    taperRoot([[932, 50], [916, 78], [930, 104]], 0.95, 0.18, 'url(#gRootR)', 0.56),
+    taperRoot([[726, 47], [708, 72], [686, 98]], 0.9, 0.16, 'url(#gRootR)', 0.54),
+    // Lavender sweeping anchor & long lower runner
+    taperRoot([[1150.0, 0], [1148, 22], [1124, 52], [1058, 76], [948, 84], [816, 71], [682, 64], [562, 74]], 2.45, 0.28, 'url(#gRootR)', 0.86, true),
+    taperRoot([[1148, 22], [1162, 52], [1174, 80], [1180, 102]], 1.35, 0.2, 'url(#gRootR)', 0.7),
+    taperRoot([[1058, 76], [996, 100], [912, 112], [828, 106], [748, 113]], 1.12, 0.2, 'url(#gRootR)', 0.62),
+    // Marigold upper reach + diving lateral
+    taperRoot([[1024.9, 0], [1015, 16], [968, 26], [874, 21], [766, 33], [656, 24], [566, 36]], 2.15, 0.26, 'url(#gRootR)', 0.84, true),
+    taperRoot([[1015, 16], [994, 44], [940, 70], [854, 86], [758, 94], [666, 98]], 1.32, 0.2, 'url(#gRootR)', 0.66),
+    // Forget-me-not delicate inward sweep
+    taperRoot([[1162.5, 0], [1158, 20], [1132, 43], [1078, 62], [1002, 70]], 1.65, 0.22, 'url(#gRootR)', 0.78, true),
+    // Right grass fibrous rootlets
+    taperRoot([[991.6, 0], [986, 16], [968, 34], [938, 46]], 1.02, 0.18, 'url(#gRootR)', 0.56, true),
+    taperRoot([[1049.9, 0], [1046, 18], [1034, 39], [1014, 54]], 1.08, 0.18, 'url(#gRootR)', 0.58, true),
+    taperRoot([[1122.9, 0], [1126, 18], [1136, 40], [1146, 58]], 1.12, 0.18, 'url(#gRootR)', 0.58, true),
+    taperRoot([[1168.7, 0], [1170, 16], [1177, 36], [1184, 53]], 1.08, 0.18, 'url(#gRootR)', 0.58, true),
+  ].join('');
+
+  // Gossamer tertiary root hairs & mycorrhizal fibrils bridging left and right runners
+  const hairs = [
+    hair('M82 32 Q66 48 56 68', 'root-hair-l', 0.75, 0.54),
+    hair('M146 54 Q138 72 146 90', 'root-hair-l', 0.72, 0.5),
+    hair('M226 52 Q218 72 232 88', 'root-hair-l', 0.7, 0.48),
+    hair('M272 24 Q292 38 308 36', 'root-hair-l', 0.68, 0.46),
+    hair('M338 46 Q356 62 378 60', 'root-hair-l', 0.68, 0.48),
+    hair('M386 76 Q408 94 434 88', 'root-hair-l', 0.66, 0.44),
+    hair('M466 38 Q484 52 504 48', 'root-hair-c', 0.72, 0.52),
+    hair('M512 64 Q534 78 558 70', 'root-hair-c', 0.7, 0.52),
+    hair('M554 28 Q574 42 598 34', 'root-hair-c', 0.72, 0.56),
+    hair('M574 86 Q600 100 628 88', 'root-hair-c', 0.7, 0.5),
+    hair('M602 48 Q624 60 644 52', 'root-hair-c', 0.74, 0.58),
+    hair('M644 30 Q624 44 602 36', 'root-hair-c', 0.72, 0.56),
+    hair('M686 64 Q664 78 640 70', 'root-hair-c', 0.7, 0.52),
+    hair('M732 39 Q714 54 692 50', 'root-hair-c', 0.72, 0.52),
+    hair('M814 76 Q790 94 766 88', 'root-hair-r', 0.66, 0.44),
+    hair('M860 46 Q842 62 820 60', 'root-hair-r', 0.68, 0.48),
+    hair('M928 24 Q908 38 890 36', 'root-hair-r', 0.68, 0.46),
+    hair('M972 52 Q980 72 966 88', 'root-hair-r', 0.7, 0.48),
+    hair('M1054 54 Q1062 72 1054 90', 'root-hair-r', 0.72, 0.5),
+    hair('M1118 32 Q1134 48 1144 68', 'root-hair-r', 0.75, 0.54),
+    // Organic curling lower tail fibrils beneath center weave
+    hair('M482 96 Q518 112 558 104', 'root-hair-c', 0.62, 0.42),
+    hair('M714 96 Q678 111 638 105', 'root-hair-c', 0.62, 0.42),
+    hair('M558 104 Q598 116 638 105', 'root-hair-c', 0.6, 0.42),
+  ].join('');
+
+  // Subtle asymmetric mycorrhizal nexus pearls where left & right root runners actually cross
+  const nexusPts = [
+    [594, 31, 1.8, 0],
+    [548, 47, 1.55, 1],
+    [652, 45, 1.65, 2],
+    [612, 68, 1.85, 3],
+    [504, 62, 1.35, 4],
+    [688, 63, 1.4, 5],
+    [588, 86, 1.45, 6],
+  ];
+  const nexus = nexusPts
+    .map(
+      ([x, y, r, i]) =>
+        `<g class="root-nexus n${i % 3}"><circle cx="${x}" cy="${y}" r="${(r * 4.4).toFixed(1)}" fill="url(#gRootBead)" opacity="0.45"/><circle cx="${x}" cy="${y}" r="${r}" class="root-bead"/></g>`,
+    )
+    .join('');
+
+  return `<svg class="roots-svg" viewBox="0 0 1200 148" aria-hidden="true">
+    <defs>
+      <linearGradient id="gRootL" gradientUnits="userSpaceOnUse" x1="36" y1="0" x2="640" y2="54">
+        <stop offset="0%" class="rs-collar"/>
+        <stop offset="18%" class="rs-l1"/>
+        <stop offset="68%" class="rs-l2"/>
+        <stop offset="100%" class="rs-core"/>
+      </linearGradient>
+      <linearGradient id="gRootR" gradientUnits="userSpaceOnUse" x1="1164" y1="0" x2="560" y2="54">
+        <stop offset="0%" class="rs-collar"/>
+        <stop offset="18%" class="rs-r1"/>
+        <stop offset="68%" class="rs-r2"/>
+        <stop offset="100%" class="rs-core"/>
+      </linearGradient>
+      <radialGradient id="gRootMist" cx="50%" cy="32%" r="50%">
+        <stop offset="0%" class="rs-mist"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+      <radialGradient id="gRootBead" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" class="rs-bead"/>
+        <stop offset="100%" stop-color="transparent"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="600" cy="48" rx="340" ry="52" fill="url(#gRootMist)"/>
+    <g class="roots-hairs">${hairs}</g>
+    <g class="roots-right">${rightMain}</g>
+    <g class="roots-left">${leftMain}</g>
+    <g class="roots-nexus-layer">${nexus}</g>
   </svg>`;
 }
 function picker(i) {
@@ -726,6 +923,7 @@ function start() {
     <div class="stage dotted"><div class="leftart">${art('left')}</div><div class="rightart">${art('right')}</div><div class="pairpick">${picker(0)}<img width="44" height="44" alt="and" src="/icon.svg">${picker(1)}</div>
     <div class="row center"><div class="dock" role="toolbar" aria-label="Workspace actions">${dockHtml}</div></div>
     <p class="truth">100% private in your browser · Maya &amp; Leo’s example is fictional</p></div>
+    <div class="rootwork" aria-hidden="true">${rootSystem()}</div>
     <canvas id="ideaFireflies" aria-hidden="true"></canvas>`,
     'welcome',
   );

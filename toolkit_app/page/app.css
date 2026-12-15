@@ -29,6 +29,14 @@ body {
   --red: #b53640;
   --dots: rgba(120, 114, 170, 0.07);
   --shade: 0 12px 34px rgba(42, 46, 76, 0.065);
+  --root-collar: #4b967e;
+  --root-l1: #7c6b8e;
+  --root-l2: #9d7d5e;
+  --root-r1: #4d887a;
+  --root-r2: #9b7f5d;
+  --root-core: #c48b39;
+  --root-bead: #d99b36;
+  --root-mist: rgba(214, 168, 102, 0.08);
   background-color: var(--bg);
   background-image:
     radial-gradient(ellipse 64% 48% at 16% 14%, rgba(176, 154, 244, 0.13), transparent 60%),
@@ -58,6 +66,14 @@ body.dark {
   --red: #f4a3a3;
   --dots: rgba(184, 188, 232, 0.05);
   --shade: 0 18px 52px rgba(4, 8, 20, 0.42);
+  --root-collar: #4ea58b;
+  --root-l1: #9689cc;
+  --root-l2: #cca86e;
+  --root-r1: #5db4a3;
+  --root-r2: #cca86e;
+  --root-core: #ecc376;
+  --root-bead: #ffe399;
+  --root-mist: rgba(232, 186, 104, 0.085);
   background-color: var(--bg);
   background-image:
     radial-gradient(ellipse 68% 50% at 20% 18%, rgba(120, 92, 204, 0.15), transparent 60%),
@@ -520,6 +536,7 @@ main.welcome {
 .stage {
   padding: clamp(46px, 7vh, 84px) 28px;
   position: relative;
+  z-index: 1;
   isolation: isolate;
   overflow: hidden;
   background: var(--glass);
@@ -540,8 +557,7 @@ main.welcome {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 34%;
-  max-width: 410px;
+  width: 33%;
   z-index: -1;
   display: flex;
   align-items: flex-end;
@@ -549,10 +565,10 @@ main.welcome {
   opacity: 0.92;
 }
 .leftart {
-  left: -6px;
+  left: 0;
 }
 .rightart {
-  right: -6px;
+  right: 0;
 }
 body.dark .leftart,
 body.dark .rightart {
@@ -562,6 +578,74 @@ body.dark .rightart {
   width: 100%;
   height: auto;
   display: block;
+}
+.rootwork {
+  position: relative;
+  z-index: 0;
+  width: calc(100% - 2px);
+  margin: -1px 1px 0;
+  pointer-events: none;
+  opacity: 0.9;
+}
+body.dark .rootwork {
+  opacity: 0.82;
+}
+.roots-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.rs-collar {
+  stop-color: var(--root-collar);
+}
+.rs-l1 {
+  stop-color: var(--root-l1);
+}
+.rs-l2 {
+  stop-color: var(--root-l2);
+}
+.rs-r1 {
+  stop-color: var(--root-r1);
+}
+.rs-r2 {
+  stop-color: var(--root-r2);
+}
+.rs-core {
+  stop-color: var(--root-core);
+}
+.rs-mist {
+  stop-color: var(--root-mist);
+}
+.rs-bead {
+  stop-color: var(--root-bead);
+}
+.root-hair-l {
+  stroke: var(--root-l1);
+}
+.root-hair-r {
+  stroke: var(--root-r1);
+}
+.root-hair-c {
+  stroke: var(--root-core);
+}
+.root-bead {
+  fill: var(--root-bead);
+}
+@keyframes nexusBreathe {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.95; }
+}
+.root-nexus {
+  animation: nexusBreathe 6.4s ease-in-out infinite;
+}
+.root-nexus.n1 {
+  animation-duration: 7.6s;
+  animation-delay: -2.2s;
+}
+.root-nexus.n2 {
+  animation-duration: 5.8s;
+  animation-delay: -4.1s;
 }
 @keyframes gentleSway {
   0%, 100% { transform: rotate(-1.4deg); }
@@ -589,7 +673,8 @@ body.dark .rightart {
 }
 @media (prefers-reduced-motion: reduce) {
   .meadow-stem,
-  .meadow-critter {
+  .meadow-critter,
+  .root-nexus {
     animation: none !important;
   }
 }
@@ -1376,8 +1461,11 @@ mark:empty {
   }
   .leftart,
   .rightart {
-    width: 44%;
-    opacity: 0.45;
+    width: 33%;
+    opacity: 0.48;
+  }
+  .rootwork {
+    opacity: 0.65;
   }
   .try {
     padding: 18px;
