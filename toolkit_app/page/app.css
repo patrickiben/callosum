@@ -3,11 +3,8 @@
 }
 html {
   font:
-    13.5px/1.55 -apple-system,
-    BlinkMacSystemFont,
-    'SF Pro Text',
-    Inter,
-    'Segoe UI',
+    13.5px/1.55 'Avenir Next',
+    'Helvetica Neue',
     system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -15,28 +12,28 @@ html {
   text-rendering: optimizeLegibility;
 }
 body {
-  --paper: rgba(255, 255, 255, 0.88);
-  --paper-solid: #ffffff;
-  --glass: rgba(255, 255, 255, 0.8);
-  --bg: #f8f7fc;
-  --ink: #181d2e;
-  --muted: #646d86;
-  --stroke: rgba(24, 29, 46, 0.09);
-  --stroke-strong: rgba(24, 29, 46, 0.17);
-  --p: #5848cc;
-  --soft: rgba(114, 96, 224, 0.09);
-  --b: #0e7a6d;
-  --mint: rgba(20, 152, 137, 0.1);
-  --gold: #a66208;
-  --pale: rgba(244, 189, 88, 0.16);
+  --paper: rgba(255, 254, 251, 0.88);
+  --paper-solid: #fffefb;
+  --glass: rgba(255, 253, 249, 0.82);
+  --bg: #faf8f4;
+  --ink: #1a1e2e;
+  --muted: #626a80;
+  --stroke: rgba(34, 38, 56, 0.085);
+  --stroke-strong: rgba(34, 38, 56, 0.16);
+  --p: #5f4cc7;
+  --soft: rgba(114, 96, 224, 0.085);
+  --b: #0f7e70;
+  --mint: rgba(20, 152, 137, 0.095);
+  --gold: #a9630a;
+  --pale: rgba(244, 189, 88, 0.15);
   --red: #b53640;
-  --dots: rgba(120, 114, 170, 0.11);
-  --shade: 0 10px 32px rgba(34, 42, 82, 0.07);
+  --dots: rgba(120, 114, 170, 0.07);
+  --shade: 0 12px 34px rgba(42, 46, 76, 0.065);
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 68% 48% at 18% 12%, rgba(164, 140, 244, 0.12), transparent 58%),
-    radial-gradient(ellipse 62% 46% at 84% 18%, rgba(78, 194, 168, 0.1), transparent 56%),
-    radial-gradient(ellipse 60% 44% at 52% 92%, rgba(246, 174, 142, 0.1), transparent 58%);
+    radial-gradient(ellipse 64% 48% at 16% 14%, rgba(176, 154, 244, 0.13), transparent 60%),
+    radial-gradient(ellipse 60% 46% at 85% 18%, rgba(86, 198, 172, 0.11), transparent 58%),
+    radial-gradient(ellipse 58% 44% at 50% 94%, rgba(248, 196, 140, 0.14), transparent 60%);
   background-attachment: fixed;
   color: var(--ink);
   margin: 0;
@@ -44,28 +41,28 @@ body {
 }
 body.dark {
   color-scheme: dark;
-  --paper: rgba(22, 28, 48, 0.8);
-  --paper-solid: #171e34;
-  --glass: rgba(24, 30, 50, 0.72);
-  --bg: #121728;
-  --ink: #eeedfb;
-  --muted: #b0b6ce;
-  --stroke: rgba(191, 194, 236, 0.15);
-  --stroke-strong: rgba(191, 194, 236, 0.26);
+  --paper: rgba(24, 30, 48, 0.80);
+  --paper-solid: #181f33;
+  --glass: rgba(25, 31, 49, 0.74);
+  --bg: #131827;
+  --ink: #f1effa;
+  --muted: #aeb4cb;
+  --stroke: rgba(196, 200, 236, 0.14);
+  --stroke-strong: rgba(196, 200, 236, 0.24);
   --p: #b8b7ff;
   --soft: rgba(184, 183, 255, 0.11);
   --b: #68dfd0;
-  --mint: rgba(104, 223, 208, 0.12);
-  --gold: #f5c370;
-  --pale: rgba(245, 195, 112, 0.12);
+  --mint: rgba(104, 223, 208, 0.11);
+  --gold: #f4c26e;
+  --pale: rgba(244, 194, 110, 0.12);
   --red: #f4a3a3;
-  --dots: rgba(184, 188, 232, 0.07);
-  --shade: 0 16px 52px rgba(3, 7, 20, 0.44);
+  --dots: rgba(184, 188, 232, 0.05);
+  --shade: 0 18px 52px rgba(4, 8, 20, 0.42);
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 70% 50% at 24% 16%, rgba(112, 74, 206, 0.16), transparent 60%),
-    radial-gradient(ellipse 64% 46% at 78% 24%, rgba(44, 134, 168, 0.13), transparent 58%),
-    radial-gradient(ellipse 60% 44% at 50% 88%, rgba(146, 68, 132, 0.1), transparent 58%);
+    radial-gradient(ellipse 68% 50% at 20% 18%, rgba(120, 92, 204, 0.15), transparent 60%),
+    radial-gradient(ellipse 62% 48% at 82% 24%, rgba(52, 146, 152, 0.13), transparent 58%),
+    radial-gradient(ellipse 58% 44% at 50% 92%, rgba(212, 148, 86, 0.09), transparent 60%);
   background-attachment: fixed;
 }
 button,
@@ -153,8 +150,8 @@ h4 {
 }
 h1 {
   font-size: clamp(1.45rem, 2.2vw, 1.82rem);
-  font-weight: 370;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.025em;
 }
 h2 {
   font-size: 1.06rem;
@@ -421,8 +418,8 @@ main.welcome {
 }
 .intro h1 {
   font-size: clamp(2.05rem, 3.6vw, 2.85rem);
-  font-weight: 340;
-  letter-spacing: -0.036em;
+  font-weight: 400;
+  letter-spacing: -0.028em;
   line-height: 1.12;
 }
 .intro p {
@@ -510,14 +507,15 @@ main.welcome {
   position: relative;
 }
 .dotted {
-  background-image: radial-gradient(var(--dots) 1px, transparent 1.2px);
-  background-size: 20px 20px;
+  background-image: none;
 }
 .stage {
-  padding: clamp(44px, 7vh, 80px) 28px;
+  padding: clamp(46px, 7vh, 84px) 28px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  background: var(--glass);
+  border: 1px solid var(--stroke);
 }
 .stage:before {
   content: '';
@@ -525,8 +523,9 @@ main.welcome {
   inset: 0;
   z-index: -2;
   background:
-    radial-gradient(ellipse 52% 60% at 12% 85%, rgba(164, 140, 244, 0.12), transparent 70%),
-    radial-gradient(ellipse 52% 60% at 88% 85%, rgba(72, 192, 164, 0.12), transparent 70%);
+    radial-gradient(ellipse 52% 64% at 14% 86%, rgba(176, 152, 244, 0.15), transparent 68%),
+    radial-gradient(ellipse 52% 64% at 86% 86%, rgba(84, 198, 170, 0.14), transparent 68%),
+    radial-gradient(ellipse 46% 40% at 50% 100%, rgba(246, 198, 134, 0.14), transparent 68%);
 }
 .leftart,
 .rightart {
@@ -631,8 +630,8 @@ body.dark .rightart {
   font-size: 1.26rem;
 }
 .slot p {
-  margin: 4px auto 9px;
-  font-size: 0.9rem;
+  margin: 2px 0 10px;
+  font-size: 0.88rem;
 }
 .choose {
   width: 100%;
@@ -809,7 +808,20 @@ body.dark .rightart {
   left: 16px;
   bottom: 15px;
   gap: 0;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
   box-shadow: var(--shade);
+}
+.plottools .icon {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px;
+}
+.plottools .icon svg {
+  width: 17px;
+  height: 17px;
 }
 .hint,
 .limit {
@@ -817,8 +829,11 @@ body.dark .rightart {
   bottom: 16px;
   right: 15px;
   max-width: 52%;
-  padding: 9px;
-  font-size: 0.84rem;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  font-size: 0.78rem;
 }
 .hint:empty {
   display: none;
@@ -991,7 +1006,7 @@ dialog > .between:first-child {
   margin-bottom: 14px;
 }
 #mt {
-  font-weight: 380;
+  font-weight: 400;
   letter-spacing: -0.024em;
   margin-top: 2px;
   font-size: 1.26rem;
@@ -1041,6 +1056,12 @@ textarea {
   line-height: 1.45;
   padding: 7px 11px;
   font-weight: 400;
+}
+#find {
+  background: var(--paper-solid);
+  border-color: var(--stroke);
+  border-radius: 10px;
+  margin-bottom: 6px;
 }
 input:focus,
 select:focus,
@@ -1251,7 +1272,7 @@ th {
   stroke: var(--b);
 }
 .axis text {
-  font: 12px system-ui;
+  font: 11px 'Avenir Next', 'Helvetica Neue', sans-serif;
   fill: var(--muted);
 }
 .axis .guidebar {
@@ -1908,8 +1929,24 @@ body.dark .sketch text {
 }
 .draftList:focus-visible,.tablewrap:focus-visible{outline:3px solid var(--p);outline-offset:2px}
 
-#demo {padding: .55rem 1rem; text-align:center; color:#fff; background:#322879; font: 500 14px/1.5 system-ui}
-#demo a {color:inherit; text-decoration:underline; font-weight:700}
+#demo {
+  padding: 0.42rem 1rem;
+  text-align: center;
+  color: #f4f2fc;
+  background: #2f285e;
+  font: 430 12.5px/1.45 'Avenir Next', 'Helvetica Neue', sans-serif;
+  letter-spacing: -0.005em;
+}
+body.dark #demo {
+  background: rgba(24, 30, 52, 0.94);
+  border-bottom: 1px solid var(--stroke);
+}
+#demo a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 560;
+}
 
 .sender { --color: #d97706; }
 .neutral { --color: #64748b; }
@@ -1968,10 +2005,8 @@ body.dark .receiver { --color: #38bdf8; }
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 10px;
+  border-radius: 12px;
   background-color: var(--bg);
-  background-image: radial-gradient(var(--dots) 1px, transparent 1.2px);
-  background-size: 16px 16px;
 }
 .spillviz .snode {
   cursor: pointer;
@@ -1980,12 +2015,12 @@ body.dark .receiver { --color: #38bdf8; }
   outline: 2px solid var(--p);
 }
 .spillviz .slbl {
-  font: 550 11px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font: 400 10.2px/1 'Helvetica Neue', 'Avenir Next', sans-serif;
   fill: var(--ink);
   text-anchor: middle;
   paint-order: stroke;
   stroke: var(--bg);
-  stroke-width: 3.5px;
+  stroke-width: 2.6px;
   stroke-linejoin: round;
   pointer-events: none;
 }

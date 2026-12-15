@@ -10,7 +10,6 @@ function graph(nodes, edges, click) {
   box.append(canvas);
   const ctx = canvas.getContext('2d'),
     split = nodes.some((v) => v.c === 'b' || v.c === 'ab'),
-    coords = new Map(),
     byid = new Map();
   let k = 1,
     dx = 0,
@@ -22,9 +21,27 @@ function graph(nodes, edges, click) {
     drag,
     visible = [],
     shown = [],
-    pinned,
     showArrows = !split && nodes.length < 60,
-    spill = null;
+    spill = null,
+    animTime = 11.2,
+    animRaf = 0,
+    lastFrame = 0;
+  let drawnFullLabels = new Set();
+  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Deterministic soft sunlit meadow pollen / twilight firefly field
+  const pollenMotes = Array.from({ length: 18 }, (_, i) => {
+    const h1 = Math.sin(i * 19.31 + 2.7) * 43758.5453;
+    const h2 = Math.sin(i * 71.17 + 5.1) * 28461.9123;
+    const h3 = Math.sin(i * 43.89 + 8.3) * 19384.2719;
+    return {
+      u: 0.08 + (h1 - Math.floor(h1)) * 0.84,
+      v: 0.12 + (h2 - Math.floor(h2)) * 0.76,
+      r: 1.1 + (h3 - Math.floor(h3)) * 1.4,
+      phase: i * 1.47,
+      speed: 0.28 + (i % 5) * 0.09,
+      tint: i % 3 === 0 ? '#f0b84c' : i % 3 === 1 ? '#b29df4' : '#58c7b3',
+    };
+  });
   const sectors = { a: [], b: [], ab: [] };
   nodes.forEach((n) => {
     n.degree = 0;
@@ -42,9 +59,144 @@ function graph(nodes, edges, click) {
       b.near.add(u);
     }
   }
+  function gardenMetrics() {
+    const headH = $('.plothead')?.offsetHeight || 34;
+    const topPad = Math.max(54, headH + 22),
+      botPad = 54,
+      spanY = Math.max(180, h - topPad - botPad),
+      cy = topPad + spanY * 0.5,
+      ry = Math.min(spanY * 0.45, w * 0.4),
+      rx = Math.min(w * 0.445, ry * 1.2);
+    return { cx: w * 0.5, cy, rx, ry, topPad, botPad, spanY };
+  }
+  // Invisible organic dual-hemisphere botanical crescent envelope (zero drawn border)
+  function hemiEnvelope(ny) {
+    const t = Math.max(-0.96, Math.min(0.96, ny));
+    const ellipse = Math.sqrt(Math.max(0.02, 1 - t * t));
+    const crown = t < 0 ? 0.87 + 0.12 * (1 + t) : 0.98 - 0.06 * t;
+    const waist = -0.04 * Math.exp(-Math.pow((t + 0.34) / 0.2, 2));
+    const swell = 0.05 * Math.exp(-Math.pow((t - 0.14) / 0.36, 2));
+    const outer = Math.min(0.96, Math.max(0.26, ellipse * (crown + waist + swell)));
+    const inner = 0.17 + 0.055 * Math.pow(Math.abs(t), 2.8);
+    return { inner, outer };
+  }
+  // Warm un-outlined watercolor hemisphere washes + delicate botanical silk bridge threads
+  function drawBotanicalField(gm, dark, dimmed = false) {
+    const { cx, cy, rx, ry } = gm;
+    const dimScale = dimmed ? 0.55 : 1;
+    const t = animTime;
+
+    // Gentle drifting sunlit pollen motes (light) or warm twilight fireflies (dark)
+    ctx.save();
+    for (const m of pollenMotes) {
+      const mx = ((m.u * w + Math.sin(t * m.speed + m.phase) * 14 + dx * 0.14) % w + w) % w;
+      const my = ((m.v * h + Math.cos(t * m.speed * 0.82 + m.phase) * 11 + dy * 0.14) % h + h) % h;
+      const glow = 0.45 + 0.55 * Math.sin(t * 0.85 + m.phase);
+      if (dark) {
+        const g = ctx.createRadialGradient(mx, my, 0.2, mx, my, m.r * 4.2);
+        g.addColorStop(0, m.tint);
+        g.addColorStop(1, 'rgba(19,24,39,0)');
+        ctx.globalAlpha = 0.2 * glow * dimScale;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.r * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = (dark ? 0.42 : 0.26) * glow * dimScale;
+      ctx.fillStyle = m.tint;
+      ctx.beginPath();
+      ctx.arc(mx, my, m.r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (!split) {
+      // Single-map view: single airy sunlit botanical watercolor wash behind the topic constellation
+      ctx.save();
+      ctx.translate(cx + dx, cy + dy);
+      ctx.scale(k, k);
+      ctx.translate(-cx, -cy);
+      const rad = Math.max(rx, ry) * 0.96;
+      const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad);
+      g.addColorStop(0, dark ? 'rgba(154,142,246,0.12)' : 'rgba(152,134,236,0.10)');
+      g.addColorStop(0.58, dark ? 'rgba(68,186,168,0.06)' : 'rgba(84,196,172,0.06)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = dimScale;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(cx + dx, cy + dy);
+    ctx.scale(k, k);
+    ctx.translate(-cx, -cy);
+
+    const breathe = 1 + 0.02 * Math.sin(t * 0.36);
+    const drawWash = (x0, y0, r0, rgb, alpha) => {
+      const rr = r0 * breathe;
+      const g = ctx.createRadialGradient(x0, y0, 2, x0, y0, rr);
+      g.addColorStop(0, `rgba(${rgb},${(alpha * dimScale).toFixed(4)})`);
+      g.addColorStop(0.52, `rgba(${rgb},${(alpha * 0.45 * dimScale).toFixed(4)})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x0, y0, rr, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    // Un-outlined layered botanical watercolor hemisphere blooms (wisteria left, sage-teal right)
+    const lobes = [
+      { fx: 0.44, fy: -0.48, r: 0.52, a: dark ? 0.115 : 0.105 },
+      { fx: 0.56, fy: 0.04, r: 0.58, a: dark ? 0.13 : 0.12 },
+      { fx: 0.46, fy: 0.5, r: 0.48, a: dark ? 0.1 : 0.095 },
+    ];
+    const leftRgb = dark ? '138,120,236' : '142,120,232';
+    const rightRgb = dark ? '54,180,168' : '32,168,148';
+    const bridgeRgb = dark ? '242,184,84' : '244,182,78';
+    for (const lb of lobes) {
+      drawWash(cx - rx * lb.fx, cy + ry * lb.fy, rx * lb.r, leftRgb, lb.a);
+      drawWash(cx + rx * lb.fx, cy + ry * lb.fy, rx * lb.r, rightRgb, lb.a * 0.94);
+    }
+
+    // Soft sunlit honey-blossom glow cradling the central Shared bridge spine
+    const ccW = Math.max(64, rx * 0.33);
+    const ccH = ry * 0.52;
+    drawWash(cx, cy, Math.max(ccW * 1.15, ccH * 0.9), bridgeRgb, dark ? 0.125 : 0.11);
+
+    // Whisper-light curved botanical silk filaments bridging both hemispheres softly
+    const threadGrad = ctx.createLinearGradient(cx - ccW * 1.45, cy, cx + ccW * 1.45, cy);
+    threadGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    threadGrad.addColorStop(0.24, dark ? '#a69cf6' : '#7a66dc');
+    threadGrad.addColorStop(0.5, dark ? '#f4c16a' : '#df912a');
+    threadGrad.addColorStop(0.76, dark ? '#5dd6c6' : '#1b9484');
+    threadGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.strokeStyle = threadGrad;
+    ctx.lineCap = 'round';
+    for (let i = -4; i <= 4; i++) {
+      const f = i / 4;
+      const absF = Math.abs(f);
+      const yy = cy + f * ccH * 0.84;
+      const sway = Math.sin(t * 0.46 + i * 0.9) * 4.5;
+      const fanY = f * ry * (0.08 + 0.15 * absF * absF);
+      const span = ccW * (0.86 + 0.52 * absF * absF);
+      ctx.globalAlpha = (dark ? 0.14 - 0.05 * absF : 0.12 - 0.04 * absF) * dimScale;
+      ctx.lineWidth = (1.15 - 0.3 * absF) / Math.sqrt(Math.max(0.6, k));
+      ctx.beginPath();
+      ctx.moveTo(cx - span, yy + fanY);
+      ctx.quadraticCurveTo(cx, yy - fanY * 0.28 + sway, cx + span, yy + fanY);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   function layout() {
     // The list always contains every topic. Rendering an overview is bounded for big folders.
     for (const arr of Object.values(sectors)) arr.length = 0;
+    const gm = gardenMetrics();
+    const { cx, cy, rx, ry, topPad, botPad, spanY } = gm;
     const keep = new Set(focus.flatMap((id) => [id, ...(byid.get(id)?.near || [])]));
     const weight = (n) =>
       focus.includes(n.id) ? 1e7 : keep.has(n.id) ? 1e6 : n.degree + (n.c === 'ab' ? 12 : 0);
@@ -52,36 +204,81 @@ function graph(nodes, edges, click) {
     const ids = new Set(visible.map((n) => n.id));
     shown = edges.filter(([u, v]) => ids.has(u) && ids.has(v) && u !== v);
     for (const n of visible) sectors[n.c].push(n);
-    for (const [c, arr] of Object.entries(sectors)) {
-      const cx = split ? { a: 0.239, b: 0.761, ab: 0.5 }[c] : 0.5;
-      arr.forEach((v, i) => {
-        const t = i * 2.39996 + (c === 'b' ? 2 : 0.35),
-          r = Math.sqrt((i + 0.3) / arr.length);
-        v.ax = cx;
-        v.x = (cx + Math.cos(t) * r * (split ? 0.195 : 0.38)) * w;
-        v.y = (0.5 + 0.376 * Math.sin(t) * r) * h;
-        if (c === 'ab') {
-          v.x = w * 0.5;
-          v.y = h * (0.17 + (0.66 * (i + 0.5)) / arr.length);
-        }
+
+    // 1. Place Shared bridge anchors cleanly spaced along the central midline spine
+    const glueArr = sectors.ab;
+    const gluePos = new Map();
+    glueArr.forEach((v, i) => {
+      const m = Math.max(1, glueArr.length);
+      const frac = m === 1 ? 0 : (i + 0.5) / m - 0.5;
+      v.ax = cx;
+      v.x = cx;
+      v.y = cy + frac * ry * 0.94;
+      v.ay = v.y;
+      gluePos.set(v.id, v.y);
+    });
+
+    // 2. Topology-aware botanical hemisphere seeding: direct bridge neighbors align medially near their Shared anchor
+    for (const c of ['a', 'b']) {
+      const arr = sectors[c];
+      const m = Math.max(1, arr.length);
+      if (!split) {
+        arr.forEach((v, i) => {
+          const ang = i * 2.39996 + 0.35;
+          const r = Math.sqrt((i + 0.35) / m);
+          v.ax = cx;
+          v.ay = cy;
+          v.x = cx + Math.cos(ang) * r * w * 0.35;
+          v.y = cy + Math.sin(ang) * r * spanY * 0.39;
+        });
+        continue;
+      }
+      const side = c === 'a' ? -1 : 1;
+      const scored = arr.map((v, idx) => {
+        const gYs = [];
+        for (const nb of v.near) if (gluePos.has(nb)) gYs.push(gluePos.get(nb));
+        const hasGlue = gYs.length > 0;
+        const prefY = hasGlue
+          ? gYs.reduce((s, y0) => s + y0, 0) / gYs.length
+          : cy + ((idx + 0.5) / m - 0.5) * ry * 1.42;
+        return { v, hasGlue, prefY };
+      });
+      scored.sort((p, q) => p.prefY - q.prefY);
+      scored.forEach(({ v, hasGlue }, i) => {
+        const ny = -0.74 + (1.48 * (i + 0.5)) / m;
+        const env = hemiEnvelope(ny);
+        const padIn = env.inner + 0.05;
+        const padOut = Math.max(padIn + 0.1, env.outer - 0.11);
+        const stagger = ((i % 3) - 1) * 0.08;
+        const fracR = hasGlue ? 0.25 + (i % 2) * 0.18 : 0.62 + stagger;
+        const nx = padIn + (padOut - padIn) * Math.max(0.12, Math.min(0.92, fracR));
+        v.ax = cx + side * rx * nx;
+        v.ay = cy + ry * ny;
+        v.x = v.ax;
+        v.y = v.ay;
       });
     }
-    const ideal = Math.max(41, Math.min(123, Math.sqrt((w * h) / Math.max(1, visible.length)) * 0.78));
-    const top = 58 + $('.plothead').offsetHeight * 0.65;
-    for (let turn = 0; turn < 86; turn++) {
-      const heat = 1 - turn / 86;
+
+    const ideal = Math.max(50, Math.min(118, Math.sqrt((w * spanY) / Math.max(1, visible.length)) * 0.78));
+    for (let turn = 0; turn < 110; turn++) {
+      const heat = 1 - turn / 110;
       for (const a of visible) {
-        a.fx = (a.ax * w - a.x) * (a.c === 'ab' ? 0.18 : 0.025);
-        a.fy = (h / 2 - a.y) * 0.016;
+        if (split && a.c === 'ab') {
+          a.fx = (cx - a.x) * 0.7;
+          a.fy = (a.ay - a.y) * 0.06;
+        } else {
+          a.fx = (a.ax - a.x) * 0.052;
+          a.fy = (a.ay - a.y) * 0.032;
+        }
       }
       for (let i = 0; i < visible.length; i++)
         for (let j = 0; j < i; j++) {
           const a = visible[i],
             b = visible[j],
-            x = (a.x - b.x) * 0.65,
+            x = (a.x - b.x) * 0.58,
             y = a.y - b.y,
             d = Math.sqrt(x * x + y * y) || 1;
-          const f = Math.min(0.7, (ideal * ideal * 3.3) / (d * d * d)) + (d < ideal * 0.57 ? 0.08 : 0);
+          const f = Math.min(0.82, (ideal * ideal * 3.4) / (d * d * d)) + (d < ideal * 0.7 ? 0.11 : 0);
           a.fx += x * f;
           b.fx -= x * f;
           a.fy += y * f;
@@ -94,17 +291,34 @@ function graph(nodes, edges, click) {
           x = a.x - b.x,
           y = a.y - b.y,
           d = Math.hypot(x, y) || 1;
-        const f = ((d - ideal) * 0.045) / d;
+        const isBridge = split && (a.c === 'ab' || b.c === 'ab' || a.c !== b.c);
+        const targetD = isBridge ? ideal * 1.22 : ideal;
+        const f = ((d - targetD) * (isBridge ? 0.026 : 0.038)) / d;
         a.fx -= x * f;
         b.fx += x * f;
         a.fy -= y * f;
         b.fy += y * f;
       }
       visible.forEach((v) => {
-        const l = split && v.c === 'b' ? 0.545 : 0.1,
-          r = split && v.c === 'a' ? 0.455 : 0.9;
-        v.x = Math.min(w * r, Math.max(w * l, v.x + Math.max(-14, Math.min(14, v.fx)) * heat));
-        v.y = Math.min(h - 62, Math.max(top, v.y + Math.max(-14, Math.min(14, v.fy)) * heat));
+        v.x += Math.max(-11, Math.min(11, v.fx)) * heat;
+        v.y += Math.max(-11, Math.min(11, v.fy)) * heat;
+        if (split) {
+          v.y = Math.min(cy + ry * 0.78, Math.max(cy - ry * 0.78, v.y));
+          if (v.c === 'ab') {
+            v.x = Math.min(cx + rx * 0.015, Math.max(cx - rx * 0.015, v.x));
+            v.y = Math.min(cy + ry * 0.54, Math.max(cy - ry * 0.54, v.y));
+          } else {
+            const ny = (v.y - cy) / ry;
+            const env = hemiEnvelope(ny);
+            const padIn = env.inner + 0.05,
+              padOut = Math.max(padIn + 0.1, env.outer - 0.11);
+            if (v.c === 'a') v.x = Math.min(cx - rx * padIn, Math.max(cx - rx * padOut, v.x));
+            else v.x = Math.max(cx + rx * padIn, Math.min(cx + rx * padOut, v.x));
+          }
+        } else {
+          v.x = Math.min(w * 0.9, Math.max(w * 0.1, v.x));
+          v.y = Math.min(h - botPad, Math.max(topPad, v.y));
+        }
       });
     }
     draw();
@@ -112,13 +326,15 @@ function graph(nodes, edges, click) {
   function draw() {
     const dark = document.body.classList.contains('dark');
     const colors = dark
-      ? { a: '#b8b7ff', b: '#68dfd0', ab: '#f5c370' }
-      : { a: '#6955d9', b: '#118778', ab: '#df8a21' };
-    const ink = dark ? '#eeedfb' : '#181d2e',
-      paper = dark ? '#161c30' : '#ffffff',
-      halo = dark ? 'rgba(18, 23, 40, 0.86)' : 'rgba(255, 255, 255, 0.9)';
+      ? { a: '#b6b1ff', b: '#63dfd0', ab: '#f5c064' }
+      : { a: '#6b55d6', b: '#118878', ab: '#df8c22' };
+    const ink = dark ? '#f1effa' : '#1a1e2e',
+      paper = dark ? '#181f33' : '#fffefb',
+      gm = gardenMetrics();
     ctx.clearRect(0, 0, w, h);
+
     const hi = new Set(hover ? [hover, ...byid.get(hover).near] : focus);
+    drawBotanicalField(gm, dark, hi.size > 0);
     const spillMax = spill ? Math.max(1, ...[...spill.map.values()].map(Math.abs)) : 1;
     const nodeColor = (v) => {
       if (!spill) return colors[v.c];
@@ -129,106 +345,307 @@ function graph(nodes, edges, click) {
       return dark ? '#94a3b8' : '#64748b';
     };
     for (const n of visible) {
-      n.px = w / 2 + (n.x - w / 2) * k + dx;
-      n.py = h / 2 + (n.y - h / 2) * k + dy;
-      const baseR = Math.min(11, 5 + 1.55 * Math.sqrt(n.degree)) * (nodes.length > 70 ? 0.68 : 1);
+      n.px = gm.cx + (n.x - gm.cx) * k + dx;
+      n.py = gm.cy + (n.y - gm.cy) * k + dy;
+      const baseR = Math.min(8.4, 4.2 + 1.12 * Math.sqrt(n.degree)) * (nodes.length > 70 ? 0.72 : 1);
       n.radius =
         spill && spill.map.has(n.id)
           ? baseR * (0.85 + 0.55 * Math.min(1, Math.abs(spill.map.get(n.id)) / spillMax))
           : baseR;
     }
     const drawArrows = showArrows || !!spill;
-    for (const edge of shown) {
+    const worldCx = gm.cx + dx,
+      worldCy = gm.cy + dy;
+    const motes = [];
+    for (let ei = 0; ei < shown.length; ei++) {
+      const edge = shown[ei];
       const [rawU, rawV, directed = true] = edge;
       const u = spill?.reversed && directed ? rawV : rawU;
       const v = spill?.reversed && directed ? rawU : rawV;
       const a = byid.get(u),
         b = byid.get(v),
-        on = hi.has(u) && hi.has(v);
-      ctx.strokeStyle = on ? nodeColor(a) : dark ? '#586286' : '#96a1bd';
-      ctx.globalAlpha = on ? 0.9 : hi.size ? 0.16 : spill ? 0.5 : 0.36;
-      ctx.lineWidth = on ? 1.85 : 1.05;
+        on = hi.has(u) && hi.has(v),
+        isBridge = split && (a.c === 'ab' || b.c === 'ab' || a.c !== b.c);
+
+      // Gentle curved botanical vine / silk arcs
+      const mx = (a.px + b.px) * 0.5,
+        my = (a.py + b.py) * 0.5,
+        ex = b.px - a.px,
+        ey = b.py - a.py;
+      let cpx, cpy;
+      if (isBridge) {
+        const archDir = my < worldCy ? -1 : 1;
+        const archMag = Math.min(44, Math.hypot(ex, ey) * 0.14);
+        cpx = mx + (worldCx - mx) * 0.16;
+        cpy = my + archDir * archMag;
+      } else {
+        const curveSign = a.c === 'a' ? -0.1 : 0.1;
+        cpx = mx - ey * curveSign;
+        cpy = my + ex * curveSign;
+      }
+
+      let strokeStyle;
+      if ((on || isBridge) && (a.px !== b.px || a.py !== b.py)) {
+        const lg = ctx.createLinearGradient(a.px, a.py, b.px, b.py);
+        lg.addColorStop(0, nodeColor(a));
+        lg.addColorStop(1, nodeColor(b));
+        strokeStyle = lg;
+      } else {
+        strokeStyle = dark ? (a.c === 'a' ? '#8d88d8' : a.c === 'b' ? '#4fb5ab' : '#647096') : '#8f99b4';
+      }
+
+      if (!directed) ctx.setLineDash([3, 3]);
+      else ctx.setLineDash([]);
+
+      // Soft botanical watercolor veil behind focused or bridge threads
+      if (on || (isBridge && !hi.size)) {
+        ctx.save();
+        if (dark) ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = strokeStyle;
+        ctx.globalAlpha = on ? (dark ? 0.22 : 0.16) : dark ? 0.11 : 0.09;
+        ctx.lineWidth = on ? 3.4 : 2.3;
+        ctx.beginPath();
+        ctx.moveTo(a.px, a.py);
+        ctx.quadraticCurveTo(cpx, cpy, b.px, b.py);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = strokeStyle;
+      ctx.globalAlpha = on ? 0.92 : hi.size ? 0.14 : isBridge ? (dark ? 0.54 : 0.58) : spill ? 0.46 : dark ? 0.28 : 0.32;
+      ctx.lineWidth = on ? 1.55 : isBridge ? 1.1 : 0.85;
       ctx.beginPath();
       ctx.moveTo(a.px, a.py);
-      ctx.lineTo(b.px, b.py);
+      ctx.quadraticCurveTo(cpx, cpy, b.px, b.py);
       ctx.stroke();
+      ctx.setLineDash([]);
+
       if (drawArrows && directed && nodes.length < 180) {
-        const t = Math.atan2(b.py - a.py, b.px - a.px),
-          x = b.px - (b.radius + 4) * Math.cos(t),
-          y = b.py - (b.radius + 4) * Math.sin(t);
+        const ang = Math.atan2(b.py - cpy, b.px - cpx),
+          x = b.px - (b.radius + 4.5) * Math.cos(ang),
+          y = b.py - (b.radius + 4.5) * Math.sin(ang);
         ctx.beginPath();
         for (const s of [-1, 1]) {
           ctx.moveTo(x, y);
-          ctx.lineTo(x - 7 * Math.cos(t + s * 0.52), y - 7 * Math.sin(t + s * 0.52));
+          ctx.lineTo(x - 5.5 * Math.cos(ang + s * 0.5), y - 5.5 * Math.sin(ang + s * 0.5));
         }
         ctx.stroke();
       }
+
+      if (on || (isBridge && !hi.size)) motes.push({ a, b, cpx, cpy, on, ei });
     }
+
+    // Gentle sunlit pollen / twilight firefly pearls drifting along bridge & focused curves
+    if (motes.length) {
+      ctx.save();
+      if (dark) ctx.globalCompositeOperation = 'lighter';
+      for (const p of motes) {
+        const speed = p.on ? 0.26 : 0.14;
+        const u = (animTime * speed + p.ei * 0.391) % 1;
+        const inv = 1 - u;
+        const px = inv * inv * p.a.px + 2 * inv * u * p.cpx + u * u * p.b.px;
+        const py = inv * inv * p.a.py + 2 * inv * u * p.cpy + u * u * p.b.py;
+        const col = u < 0.5 ? nodeColor(p.a) : nodeColor(p.b);
+        const fade = Math.sin(u * Math.PI);
+        const pr = p.on ? 2.15 : 1.65;
+        if (dark) {
+          const g = ctx.createRadialGradient(px, py, 0.2, px, py, pr * 3.1);
+          g.addColorStop(0, '#fff9eb');
+          g.addColorStop(0.4, col);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = fade * (p.on ? 0.78 : 0.48);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(px, py, pr * 3.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.globalAlpha = fade * (p.on ? 0.78 : 0.46);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(px, py, pr * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     ctx.globalAlpha = 1;
     const boxes = [];
-    for (const v of visible) {
+    for (let vi = 0; vi < visible.length; vi++) {
+      const v = visible[vi];
       const on = hi.has(v.id),
         r = v.radius,
-        inSpill = !spill || spill.map.has(v.id);
-      ctx.globalAlpha = (hi.size && !on) || !inSpill ? 0.48 : 1;
-      ctx.fillStyle = nodeColor(v);
-      const focal = on || v.c === 'ab' || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45);
-      if (focal || (dark && inSpill)) {
+        inSpill = !spill || spill.map.has(v.id),
+        col = nodeColor(v),
+        isShared = v.c === 'ab',
+        dimNode = (hi.size && !on) || !inSpill;
+      ctx.globalAlpha = dimNode ? 0.28 : 1;
+      const focal = on || isShared || (spill && spill.map.has(v.id) && Math.abs(spill.map.get(v.id)) > spillMax * 0.45);
+      const pulse = 1 + 0.045 * Math.sin(animTime * 1.2 + vi * 0.85);
+
+      // Soft botanical watercolor halo behind nodes
+      if (!dimNode && (focal || dark || visible.length <= 60)) {
         ctx.save();
-        const glowR = r + (on ? 13 : focal ? 10 : 7);
-        const g = ctx.createRadialGradient(v.px, v.py, r * 0.4, v.px, v.py, glowR);
-        g.addColorStop(0, nodeColor(v));
-        g.addColorStop(1, dark ? 'rgba(18,23,40,0)' : 'rgba(255,255,255,0)');
+        if (dark) ctx.globalCompositeOperation = 'lighter';
+        const glowR = (r + (on ? 17 : isShared ? 14 : dark ? 11 : 8)) * pulse;
+        const g = ctx.createRadialGradient(v.px, v.py, r * 0.25, v.px, v.py, glowR);
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
-        ctx.globalAlpha = on ? 0.3 : focal ? 0.2 : hi.size ? 0.04 : 0.1;
+        ctx.globalAlpha = on ? (dark ? 0.42 : 0.26) : isShared ? (dark ? 0.3 : 0.2) : dark ? 0.16 : 0.11;
         ctx.beginPath();
         ctx.arc(v.px, v.py, glowR, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
-      ctx.beginPath();
-      ctx.arc(v.px, v.py, r, 0, 7);
-      ctx.fill();
-      ctx.strokeStyle = paper;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      if (v.c === 'ab' || on) {
-        ctx.fillStyle = paper;
+
+      // Delicate concentric botanical ring around Shared bridge buds
+      if (isShared && !dimNode) {
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = on ? 0.72 : 0.44;
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(v.px, v.py, 2.5, 0, 7);
+        ctx.arc(v.px, v.py, r + 3.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Dewdrop-shaded botanical node body
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(v.px, v.py, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = dark ? 'rgba(255, 250, 240, 0.38)' : paper;
+      ctx.lineWidth = dark ? 1.25 : 1.8;
+      ctx.stroke();
+
+      // Subtle dewdrop highlight gleam
+      if (!dimNode) {
+        const hg = ctx.createRadialGradient(v.px - r * 0.28, v.py - r * 0.28, 0.2, v.px - r * 0.15, v.py - r * 0.15, r * 0.78);
+        hg.addColorStop(0, dark ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.55)');
+        hg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(v.px, v.py, r * 0.85, 0, Math.PI * 2);
         ctx.fill();
       }
-      boxes.push([v.px - r, v.py - r, v.px + r, v.py + r]);
+      if (isShared || on) {
+        ctx.fillStyle = paper;
+        ctx.beginPath();
+        ctx.arc(v.px, v.py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Delicate orbital pollen pips hugging hub nodes (subtle degree cue)
+      if (!dimNode && v.degree >= 2 && visible.length <= 70) {
+        const pipCount = Math.min(4, v.degree);
+        const orbitR = r + (isShared ? 6.4 : 4.6);
+        const baseAngle = v.c === 'a' ? Math.PI * 0.85 : v.c === 'b' ? -Math.PI * 0.15 : -Math.PI * 0.5;
+        ctx.save();
+        for (let pi = 0; pi < pipCount; pi++) {
+          const ang = baseAngle + (pi - (pipCount - 1) / 2) * 0.36;
+          const sx = v.px + Math.cos(ang) * orbitR;
+          const sy = v.py + Math.sin(ang) * orbitR;
+          ctx.globalAlpha = (on ? 0.88 : 0.48) * (0.78 + 0.22 * Math.sin(animTime * 1.5 + vi + pi));
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(sx, sy, on ? 1.4 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      boxes.push({ owner: v.id, l: v.px - r - 3, t: v.py - r - 3, r: v.px + r + 3, b: v.py + r + 3 });
     }
-    ctx.textAlign = 'center';
-    const pillRect = (rx, ry, rw, rh, rad) => {
-      ctx.beginPath();
-      ctx.moveTo(rx + rad, ry);
-      ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, rad);
-      ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, rad);
-      ctx.arcTo(rx, ry + rh, rx, ry, rad);
-      ctx.arcTo(rx, ry, rx + rw, ry, rad);
-      ctx.closePath();
-    };
-    for (const v of [...visible].sort((a, b) => Number(hi.has(b.id)) - Number(hi.has(a.id)) || Number(b.c === 'ab') - Number(a.c === 'ab'))) {
+
+    // Reserve bottom-left zoom capsule so labels never overlap it, while letting bottom-center/right labels breathe
+    boxes.push({ owner: '__tools', l: 8, t: h - 60, r: 148, b: h });
+
+    // Airy botanical-plate bare labels (zero opaque pill stickers; 4-position collision-free)
+    drawnFullLabels = new Set();
+    const labelGlow = dark ? 'rgba(15, 20, 36, 0.92)' : 'rgba(252, 250, 246, 0.96)';
+    const minYBound = Math.max(46, gm.topPad - 8);
+    const maxYBound = h - 16;
+    const collides = (owner, l, t0, r0, b0) =>
+      boxes.some((bx) => bx.owner !== owner && r0 > bx.l && l < bx.r && b0 > bx.t && t0 < bx.b);
+    const order = [...visible].sort(
+      (a, b) =>
+        Number(hi.has(b.id)) - Number(hi.has(a.id)) ||
+        Number(b.c === 'ab') - Number(a.c === 'ab') ||
+        b.degree - a.degree,
+    );
+    for (const v of order) {
       const on = hi.has(v.id),
-        t = v.name.length > 24 ? v.name.slice(0, 23) + '…' : v.name;
-      ctx.font = `${on || v.c === 'ab' ? 520 : 420} 11.5px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif`;
-      const m = ctx.measureText(t).width / 2 + 6,
-        x = Math.max(m + 6, Math.min(w - m - 6, v.px)),
-        y = v.py + v.radius + 6;
-      if (v.px < 0 || v.px > w || y > h - 18 || y < 10) continue;
-      if (!on && boxes.some(([l, t0, r0, b0]) => x + m > l && x - m < r0 && y + 17 > t0 && y < b0)) continue;
-      boxes.push([x - m, y, x + m, y + 17]);
-      ctx.globalAlpha = hi.size && !on ? 0.55 : 0.9;
-      ctx.fillStyle = halo;
-      pillRect(x - m, y, m * 2, 16.5, 5);
-      ctx.fill();
+        isShared = v.c === 'ab',
+        prominent = on || isShared,
+        truncated = v.name.length > 26,
+        t = truncated ? v.name.slice(0, 25) + '…' : v.name;
+      const fontSize = prominent ? 10.6 : 9.8;
+      ctx.font = `${prominent ? 400 : 300} ${fontSize}px 'Helvetica Neue','Avenir Next',sans-serif`;
+      const tw = ctx.measureText(t).width,
+        padX = 7,
+        padY = 3.5,
+        halfW = tw / 2 + padX,
+        r = v.radius;
+      if (v.px < 8 || v.px > w - 8 || v.py < 20 || v.py > h - 18) continue;
+
+      const outDir = v.c === 'a' ? -1 : v.c === 'b' ? 1 : 0;
+      const candidates = [
+        { x: Math.max(halfW + 10, Math.min(w - halfW - 10, v.px)), y: v.py + r + 14, align: 'center' },
+      ];
+      if (outDir !== 0) {
+        candidates.push({ x: v.px + outDir * (r + 9), y: v.py + 3.4, align: outDir < 0 ? 'right' : 'left' });
+      }
+      candidates.push({ x: Math.max(halfW + 10, Math.min(w - halfW - 10, v.px)), y: v.py - r - 8, align: 'center' });
+      if (outDir !== 0) {
+        candidates.push({ x: v.px - outDir * (r + 9), y: v.py + 3.4, align: outDir < 0 ? 'left' : 'right' });
+      }
+
+      let chosen = null;
+      for (const cand of candidates) {
+        const l = cand.align === 'center' ? cand.x - halfW : cand.align === 'left' ? cand.x - padX : cand.x - tw - padX;
+        const r0 = cand.align === 'center' ? cand.x + halfW : cand.align === 'left' ? cand.x + tw + padX : cand.x + padX;
+        const t0 = cand.y - fontSize - padY * 0.5;
+        const b0 = cand.y + padY;
+        if (l < 8 || r0 > w - 8 || t0 < minYBound || b0 > maxYBound) continue;
+        if (!collides(v.id, l, t0, r0, b0)) {
+          chosen = { ...cand, l, t0, r0, b0 };
+          break;
+        }
+      }
+      if (!chosen && on) {
+        const cx0 = Math.max(halfW + 10, Math.min(w - halfW - 10, v.px));
+        const cy0 = Math.min(maxYBound - 4, Math.max(minYBound + 12, v.py + r + 14));
+        chosen = { x: cx0, y: cy0, align: 'center', l: cx0 - halfW, t0: cy0 - fontSize - 2, r0: cx0 + halfW, b0: cy0 + 4 };
+      }
+      if (!chosen) continue;
+
+      boxes.push({ owner: v.id, l: chosen.l, t: chosen.t0, r: chosen.r0, b: chosen.b0 });
+      if (!truncated) drawnFullLabels.add(v.id);
+
+      ctx.save();
+      ctx.textAlign = chosen.align;
+      ctx.globalAlpha = hi.size && !on ? 0.34 : prominent ? 0.98 : 0.84;
       ctx.fillStyle = ink;
-      ctx.globalAlpha = hi.size && !on ? 0.5 : on || v.c === 'ab' ? 1 : 0.88;
-      ctx.fillText(t, x, y + 12);
+      ctx.shadowColor = labelGlow;
+      ctx.shadowBlur = dark ? 7 : 6;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.fillText(t, chosen.x, chosen.y);
+      ctx.shadowBlur = dark ? 3 : 2.5;
+      ctx.fillText(t, chosen.x, chosen.y);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
+  }
+  function tick(now) {
+    if (!lastFrame) lastFrame = now;
+    const dt = Math.min(0.06, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    animTime += dt;
+    if (!drag && w > 0 && h > 0 && visible.length) draw();
+    if (!reducedMotion) animRaf = requestAnimationFrame(tick);
   }
   function size() {
     w = Math.max(200, box.clientWidth);
@@ -255,8 +672,8 @@ function graph(nodes, edges, click) {
     if (hover === n?.id) return;
     hover = n?.id;
     canvas.classList.toggle('point', !!n);
-    $('#hover').textContent = n?.name || '';
     draw();
+    $('#hover').textContent = n && !drawnFullLabels.has(n.id) ? n.name : '';
   };
   canvas.onpointerleave = () => {
     hover = null;
@@ -271,12 +688,14 @@ function graph(nodes, edges, click) {
       m = drag;
     drag = null;
     hover = null;
+    $('#hover').textContent = '';
     if (m && n && Math.hypot(e.offsetX - m.u, e.offsetY - m.v) < 7) Promise.resolve(click(n)).catch(fail);
     draw();
   };
   const ro = new ResizeObserver(size);
   ro.observe(box);
   size();
+  if (!reducedMotion) animRaf = requestAnimationFrame(tick);
   if (nodes.length > 180)
     box.parentElement.insertAdjacentHTML(
       'beforeend',
@@ -284,7 +703,10 @@ function graph(nodes, edges, click) {
     );
   return {
     draw,
-    destroy: () => ro.disconnect(),
+    destroy: () => {
+      cancelAnimationFrame(animRaf);
+      ro.disconnect();
+    },
     zoom: (z) => {
       if (!z) {
         dx = dy = 0;
@@ -295,6 +717,7 @@ function graph(nodes, edges, click) {
     focus: (ids) => {
       focus = ids;
       hover = null;
+      $('#hover').textContent = '';
       if (ids.some((id) => !visible.find((n) => id === n.id))) layout();
       else draw();
     },

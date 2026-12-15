@@ -315,136 +315,195 @@ async function go(k) {
   main.focus({ preventScroll: true });
 }
 function art(side = 'left') {
-  const petalBloom = (cx, cy, r, n, fill, core = '#ffd166') => {
+  const petalBloom = (cx, cy, r, n, gId, core = '#f8cb5e', inner = '#fff4c8') => {
     let out = '';
+    // Back translucent halo petals for soft watercolor depth
+    for (let i = 0; i < n; i++) {
+      const a = (i * 360) / n + 180 / n;
+      out += `<path d="M${cx} ${cy} C${(cx - r * 0.44).toFixed(1)} ${(cy - r * 0.48).toFixed(1)} ${(cx - r * 0.40).toFixed(1)} ${(cy - r * 1.38).toFixed(1)} ${cx} ${(cy - r * 1.48).toFixed(1)} C${(cx + r * 0.40).toFixed(1)} ${(cy - r * 1.38).toFixed(1)} ${(cx + r * 0.44).toFixed(1)} ${(cy - r * 0.48).toFixed(1)} ${cx} ${cy}Z" fill="url(#${gId})" opacity="0.46" transform="rotate(${a.toFixed(1)} ${cx} ${cy})"/>`;
+    }
+    // Primary sculpted tapered watercolor petals
     for (let i = 0; i < n; i++) {
       const a = (i * 360) / n;
-      out += `<ellipse cx="${cx}" cy="${cy - r * 0.82}" rx="${(r * 0.46).toFixed(1)}" ry="${(r * 0.84).toFixed(1)}" fill="${fill}" opacity="0.92" transform="rotate(${a} ${cx} ${cy})"/>`;
+      out += `<path d="M${cx} ${cy} C${(cx - r * 0.52).toFixed(1)} ${(cy - r * 0.52).toFixed(1)} ${(cx - r * 0.46).toFixed(1)} ${(cy - r * 1.46).toFixed(1)} ${cx} ${(cy - r * 1.56).toFixed(1)} C${(cx + r * 0.46).toFixed(1)} ${(cy - r * 1.46).toFixed(1)} ${(cx + r * 0.52).toFixed(1)} ${(cy - r * 0.52).toFixed(1)} ${cx} ${cy}Z" fill="url(#${gId})" opacity="0.90" transform="rotate(${a.toFixed(1)} ${cx} ${cy})"/>`;
     }
-    return out + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.42).toFixed(1)}" fill="${core}"/>`;
+    // Warm sunlit stamen crown & delicate pollen specks
+    out += `<circle cx="${cx}" cy="${cy}" r="${(r * 0.44).toFixed(1)}" fill="${core}"/>`;
+    out += `<circle cx="${(cx - r * 0.1).toFixed(1)}" cy="${(cy - r * 0.1).toFixed(1)}" r="${(r * 0.22).toFixed(1)}" fill="${inner}" opacity="0.88"/>`;
+    for (let i = 0; i < 6; i++) {
+      const th = (i * Math.PI) / 3 + 0.3;
+      out += `<circle cx="${(cx + Math.cos(th) * r * 0.52).toFixed(1)}" cy="${(cy + Math.sin(th) * r * 0.52).toFixed(1)}" r="${(r * 0.075).toFixed(1)}" fill="${inner}" opacity="0.92"/>`;
+    }
+    return out;
   };
+  const leaf = (x1, y1, cx1, cy1, tipX, tipY, cx2, cy2, gId = 'gLeaf') =>
+    `<g><path d="M${x1} ${y1} Q${cx1} ${cy1} ${tipX} ${tipY} Q${cx2} ${cy2} ${x1} ${y1}Z" fill="url(#${gId})" opacity="0.86"/><path d="M${x1} ${y1} Q${((cx1 + cx2) * 0.5).toFixed(1)} ${((cy1 + cy2) * 0.5).toFixed(1)} ${tipX} ${tipY}" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="0.9" stroke-linecap="round"/></g>`;
+
   if (side === 'right') {
     return `<svg class="art" viewBox="0 0 380 360" aria-hidden="true">
-      <g opacity="0.22" stroke="#63bfa8" stroke-width="1" fill="none">
-        <path d="M128 118 Q196 154 252 132 T344 196"/>
-        <circle cx="128" cy="118" r="2.5" fill="#63bfa8"/>
-        <circle cx="252" cy="132" r="2.5" fill="#b098f5"/>
+      <defs>
+        <linearGradient id="gRose" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#d96490"/><stop offset="55%" stop-color="#f39ab9"/><stop offset="100%" stop-color="#ffd2e1"/></linearGradient>
+        <linearGradient id="gMarigold" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#d98126"/><stop offset="55%" stop-color="#f5b254"/><stop offset="100%" stop-color="#ffe09e"/></linearGradient>
+        <linearGradient id="gForget" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#4e8cd6"/><stop offset="60%" stop-color="#85c1f5"/><stop offset="100%" stop-color="#cde7ff"/></linearGradient>
+        <linearGradient id="gLav" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#7c63d6"/><stop offset="100%" stop-color="#c9bcff"/></linearGradient>
+        <linearGradient id="gLeafR" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#3c967c"/><stop offset="100%" stop-color="#7ad1b3"/></linearGradient>
+        <radialGradient id="gBee" cx="38%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffe78f"/><stop offset="65%" stop-color="#f5be3e"/><stop offset="100%" stop-color="#d6911e"/></radialGradient>
+        <radialGradient id="gShell" cx="38%" cy="35%" r="68%"><stop offset="0%" stop-color="#f6c494"/><stop offset="65%" stop-color="#de8b54"/><stop offset="100%" stop-color="#b46334"/></radialGradient>
+        <linearGradient id="gDragWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c4f7fb" stop-opacity="0.88"/><stop offset="100%" stop-color="#62cdd4" stop-opacity="0.34"/></linearGradient>
+      </defs>
+      <!-- Whispering organic grass blades anchoring right meadow -->
+      <g fill="none" stroke="url(#gLeafR)" stroke-linecap="round" opacity="0.44">
+        <path d="M180 360 Q176 322 162 296" stroke-width="1.4"/>
+        <path d="M236 360 Q244 318 260 288" stroke-width="1.5"/>
+        <path d="M306 360 Q314 312 332 284" stroke-width="1.4"/>
+        <path d="M366 360 Q360 326 372 300" stroke-width="1.2"/>
       </g>
-      <!-- Graceful stems, leaves & colorful wildflowers -->
+      <!-- Rose peony wildflower stem -->
       <g class="meadow-stem">
-        <path d="M294 358 Q282 252 252 162" fill="none" stroke="#4ca88e" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M276 286 Q244 268 232 282 Q252 296 276 286Z" fill="#5ec2a4" opacity="0.82"/>
-        <path d="M268 242 Q302 222 316 236 Q292 252 268 242Z" fill="#4ca88e" opacity="0.82"/>
-        ${petalBloom(252, 162, 17, 7, '#f18cb2', '#ffd166')}
+        <path d="M292 360 Q278 256 248 164" fill="none" stroke="#479e84" stroke-width="2.1" stroke-linecap="round"/>
+        ${leaf(274, 286, 240, 264, 224, 280, 248, 298, 'gLeafR')}
+        ${leaf(266, 240, 302, 218, 320, 232, 294, 252, 'gLeafR')}
+        ${petalBloom(248, 164, 15.5, 6, 'gRose', '#f5c34d', '#fff3c4')}
       </g>
+      <!-- Botanical lavender spike -->
       <g class="meadow-stem alt">
-        <path d="M332 358 Q336 268 318 196" fill="none" stroke="#58b691" stroke-width="2" stroke-linecap="round"/>
-        <path d="M326 276 Q356 262 362 276 Q344 288 326 276Z" fill="#70c9a8" opacity="0.8"/>
-        <!-- Lavender bud spike -->
-        <ellipse cx="316" cy="196" rx="5.5" ry="8.5" fill="#a894f6" transform="rotate(-14 316 196)"/>
-        <ellipse cx="324" cy="206" rx="5.2" ry="8" fill="#b9a7fa" transform="rotate(16 324 206)"/>
-        <ellipse cx="315" cy="216" rx="5.5" ry="8" fill="#9c86f2" transform="rotate(-18 315 216)"/>
-        <ellipse cx="326" cy="224" rx="5" ry="7.5" fill="#c2b2fc" transform="rotate(18 326 224)"/>
-        <ellipse cx="319" cy="184" rx="4.5" ry="7" fill="#c2b2fc"/>
+        <path d="M332 360 Q334 268 316 186" fill="none" stroke="#53a88a" stroke-width="1.8" stroke-linecap="round"/>
+        ${leaf(326, 282, 356, 262, 366, 276, 344, 292, 'gLeafR')}
+        <g opacity="0.92">
+          <ellipse cx="313" cy="224" rx="4.4" ry="7.4" fill="url(#gLav)" transform="rotate(-22 313 224)"/>
+          <ellipse cx="324" cy="220" rx="4.2" ry="7.0" fill="url(#gLav)" transform="rotate(20 324 220)"/>
+          <ellipse cx="312" cy="208" rx="4.4" ry="7.4" fill="url(#gLav)" transform="rotate(-18 312 208)"/>
+          <ellipse cx="323" cy="204" rx="4.0" ry="6.8" fill="url(#gLav)" transform="rotate(18 323 204)"/>
+          <ellipse cx="314" cy="193" rx="3.9" ry="6.6" fill="url(#gLav)" transform="rotate(-12 314 193)"/>
+          <ellipse cx="321" cy="190" rx="3.6" ry="6.0" fill="url(#gLav)" transform="rotate(14 321 190)"/>
+          <ellipse cx="317" cy="179" rx="3.4" ry="6.2" fill="url(#gLav)"/>
+        </g>
       </g>
+      <!-- Warm sunlit calendula / marigold -->
       <g class="meadow-stem">
-        <path d="M214 358 Q210 296 196 244" fill="none" stroke="#53ad8c" stroke-width="1.9" stroke-linecap="round"/>
-        <path d="M208 312 Q180 300 174 312 Q192 324 208 312Z" fill="#68c29f" opacity="0.82"/>
-        ${petalBloom(196, 244, 14, 8, '#f5ad4e', '#fff0b3')}
+        <path d="M212 360 Q208 296 194 242" fill="none" stroke="#4da385" stroke-width="1.8" stroke-linecap="round"/>
+        ${leaf(205, 312, 174, 298, 166, 312, 188, 324, 'gLeafR')}
+        ${petalBloom(194, 242, 13, 7, 'gMarigold', '#e38b2c', '#fff0b8')}
       </g>
+      <!-- Tiny forget-me-not sprig -->
       <g class="meadow-stem alt">
-        <path d="M356 358 Q358 308 348 268" fill="none" stroke="#58b691" stroke-width="1.7" stroke-linecap="round"/>
-        ${petalBloom(348, 268, 10, 5, '#76b9f0', '#ffe38a')}
+        <path d="M356 360 Q358 310 348 268" fill="none" stroke="#53a88a" stroke-width="1.5" stroke-linecap="round"/>
+        ${petalBloom(348, 268, 8.8, 5, 'gForget', '#f4c84c', '#fff6cc')}
       </g>
-      <!-- Friendly golden bumblebee with dotted flight trail -->
-      <path d="M188 122 Q232 100 264 136 Q284 158 304 168" fill="none" stroke="#f4be4f" stroke-width="1.3" stroke-dasharray="3 4" opacity="0.65"/>
-      <g transform="translate(274 126) rotate(-14)"><g class="meadow-critter">
-        <ellipse cx="-2" cy="-10" rx="7.5" ry="4.5" fill="#d8f2ff" opacity="0.82" transform="rotate(-24 -2 -10)"/>
-        <ellipse cx="5" cy="-10" rx="6.5" ry="4" fill="#eef9ff" opacity="0.78" transform="rotate(18 5 -10)"/>
-        <ellipse cx="0" cy="0" rx="12" ry="8.5" fill="#f7c948"/>
-        <path d="M-4 -8 Q-2 0 -4 8 M2 -8.2 Q4 0 2 8.2" stroke="#2c2942" stroke-width="2.7" fill="none" stroke-linecap="round"/>
-        <circle cx="-8.5" cy="-1.5" r="1.4" fill="#2c2942"/>
-        <path d="M-9.5 2 Q-7.5 3.8 -5.5 2.2" stroke="#2c2942" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-        <path d="M-10 -6 Q-13 -11 -15 -10 M-7 -7 Q-9 -12 -11 -12" stroke="#2c2942" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <!-- Shaded golden bumblebee + gossamer pollen arc -->
+      <path d="M188 124 Q232 98 268 134 Q290 156 312 164" fill="none" stroke="#e8b243" stroke-width="1.15" stroke-dasharray="2.5 4.5" opacity="0.58"/>
+      <g transform="translate(276 124) rotate(-14)"><g class="meadow-critter">
+        <ellipse cx="-2" cy="-10" rx="7.8" ry="4.2" fill="url(#gDragWing)" transform="rotate(-26 -2 -10)"/>
+        <ellipse cx="5" cy="-9.5" rx="6.6" ry="3.8" fill="url(#gDragWing)" transform="rotate(20 5 -9.5)"/>
+        <ellipse cx="0" cy="0" rx="11.5" ry="8.0" fill="url(#gBee)"/>
+        <path d="M-3.5 -7.5 Q-1.5 0 -3.5 7.5 M2.2 -7.8 Q4.2 0 2.2 7.8" stroke="#2f2a42" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <circle cx="-8.0" cy="-1.4" r="1.3" fill="#2f2a42"/>
+        <circle cx="-8.5" cy="-1.9" r="0.45" fill="#ffffff"/>
+        <path d="M-9.2 1.8 Q-7.2 3.4 -5.4 1.9" stroke="#2f2a42" stroke-width="1" fill="none" stroke-linecap="round"/>
+        <path d="M-9.6 -5.5 Q-12.5 -10.5 -14.8 -9.5 M-6.8 -6.5 Q-8.8 -11.5 -10.8 -11.4" stroke="#2f2a42" stroke-width="1" fill="none" stroke-linecap="round"/>
       </g></g>
-      <!-- Delicate teal dragonfly hovering near top -->
-      <g transform="translate(174 96) rotate(12)"><g class="meadow-critter alt">
-        <ellipse cx="-11" cy="-5" rx="14" ry="3.4" fill="#89e5ec" opacity="0.76" transform="rotate(-18 -11 -5)"/>
-        <ellipse cx="11" cy="-5" rx="14" ry="3.4" fill="#89e5ec" opacity="0.76" transform="rotate(18 11 -5)"/>
-        <ellipse cx="-9" cy="1" rx="11" ry="2.6" fill="#b4f0f5" opacity="0.64" transform="rotate(10 -9 1)"/>
-        <ellipse cx="9" cy="1" rx="11" ry="2.6" fill="#b4f0f5" opacity="0.64" transform="rotate(-10 9 1)"/>
-        <line x1="0" y1="-6" x2="0" y2="20" stroke="#36b9af" stroke-width="2.6" stroke-linecap="round"/>
-        <circle cx="0" cy="-7" r="3.4" fill="#2aa89f"/>
+      <!-- Anatomically graceful iridescent dragonfly (swept translucent veined wings, slender segmented tail) -->
+      <g transform="translate(174 102) rotate(-26)"><g class="meadow-critter alt">
+        <!-- Upper & lower swept translucent wings -->
+        <path d="M-1 -2 C-12 -14 -28 -16 -30 -8 C-30 -2 -14 0 -1 -1Z" fill="url(#gDragWing)" stroke="#62cdd4" stroke-width="0.6" stroke-opacity="0.55"/>
+        <path d="M1 -2 C12 -14 28 -16 30 -8 C30 -2 14 0 1 -1Z" fill="url(#gDragWing)" stroke="#62cdd4" stroke-width="0.6" stroke-opacity="0.55"/>
+        <path d="M-1 2 C-10 2 -23 5 -22 10 C-20 14 -9 8 -1 3Z" fill="url(#gDragWing)" stroke="#62cdd4" stroke-width="0.55" stroke-opacity="0.45"/>
+        <path d="M1 2 C10 2 23 5 22 10 C20 14 9 8 1 3Z" fill="url(#gDragWing)" stroke="#62cdd4" stroke-width="0.55" stroke-opacity="0.45"/>
+        <!-- Fine wing venation -->
+        <path d="M-3 -3 L-22 -8 M3 -3 L22 -8 M-3 3 L-16 8 M3 3 L16 8" stroke="#ffffff" stroke-width="0.55" stroke-opacity="0.55"/>
+        <!-- Slender iridescent segmented abdomen & thorax -->
+        <path d="M0 -6 L0 24" stroke="#299e97" stroke-width="2.2" stroke-linecap="round"/>
+        <ellipse cx="0" cy="-2" rx="2.4" ry="4.2" fill="#32b8ae"/>
+        <circle cx="0" cy="-7.2" r="2.7" fill="#218c86"/>
+        <circle cx="-1.3" cy="-8.0" r="0.8" fill="#a8f5f0"/>
+        <circle cx="1.3" cy="-8.0" r="0.8" fill="#a8f5f0"/>
       </g></g>
-      <!-- Cozy smiling garden snail on lower clover leaf -->
-      <g transform="translate(248 334)">
-        <path d="M-18 8 Q0 12 22 8 Q26 2 18 0 Q6 2 -14 2 Q-20 4 -18 8Z" fill="#7ec4a5"/>
-        <circle cx="2" cy="-2" r="11" fill="#e59a64"/>
-        <path d="M2 -2 m-6 0 a6 6 0 1 1 11 2 a4 4 0 1 1 -7 -1 a2 2 0 1 1 3 0" fill="none" stroke="#9e592d" stroke-width="1.5" stroke-linecap="round"/>
-        <path d="M18 1 L22 -7 M15 1 L17 -7" stroke="#5ba385" stroke-width="1.3" stroke-linecap="round"/>
-        <circle cx="22" cy="-7" r="1.4" fill="#2c2942"/>
-        <circle cx="17" cy="-7" r="1.4" fill="#2c2942"/>
+      <!-- Cozy terracotta-shell garden snail -->
+      <g transform="translate(248 338)">
+        <path d="M-18 8 Q0 11.5 22 7.5 Q26 2 18 0 Q6 2.5 -14 2.5 Q-20 4.5 -18 8Z" fill="#7fc6a7"/>
+        <circle cx="1.5" cy="-2.5" r="10.8" fill="url(#gShell)"/>
+        <path d="M1.5 -2.5 m-5.8 0 a5.8 5.8 0 1 1 10.6 1.8 a3.8 3.8 0 1 1 -6.8 -0.8 a1.8 1.8 0 1 1 2.8 0" fill="none" stroke="#8a4b24" stroke-width="1.35" stroke-linecap="round" opacity="0.82"/>
+        <path d="M18 1 L22 -6.5 M15 1 L17 -6.8" stroke="#5aa183" stroke-width="1.2" stroke-linecap="round"/>
+        <circle cx="22" cy="-6.8" r="1.25" fill="#2c2942"/>
+        <circle cx="17" cy="-7.0" r="1.25" fill="#2c2942"/>
       </g>
     </svg>`;
   }
   return `<svg class="art" viewBox="0 0 380 360" aria-hidden="true">
-    <g opacity="0.22" stroke="#8f80e6" stroke-width="1" fill="none">
-      <path d="M36 178 Q112 126 174 152 T262 114"/>
-      <circle cx="174" cy="152" r="2.5" fill="#8f80e6"/>
-      <circle cx="262" cy="114" r="2.5" fill="#f07c6e"/>
+    <defs>
+      <linearGradient id="gPoppy" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#d85c4f"/><stop offset="55%" stop-color="#f28d7f"/><stop offset="100%" stop-color="#ffc9be"/></linearGradient>
+      <linearGradient id="gWist" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#7660d6"/><stop offset="55%" stop-color="#b19ef8"/><stop offset="100%" stop-color="#dfd6ff"/></linearGradient>
+      <linearGradient id="gBluebell" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#4e8cd6"/><stop offset="60%" stop-color="#84c1f4"/><stop offset="100%" stop-color="#cbe7ff"/></linearGradient>
+      <linearGradient id="gButter" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#dea12c"/><stop offset="60%" stop-color="#f7cf62"/><stop offset="100%" stop-color="#fff0b8"/></linearGradient>
+      <linearGradient id="gLeafL" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#3c967c"/><stop offset="100%" stop-color="#7ad1b3"/></linearGradient>
+      <linearGradient id="gMonarch" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffbe6b"/><stop offset="55%" stop-color="#f28344"/><stop offset="100%" stop-color="#d65836"/></linearGradient>
+      <radialGradient id="gLady" cx="35%" cy="32%" r="65%"><stop offset="0%" stop-color="#ff867e"/><stop offset="55%" stop-color="#e34d4d"/><stop offset="100%" stop-color="#ab2a2e"/></radialGradient>
+    </defs>
+    <!-- Whispering organic grass blades anchoring left meadow -->
+    <g fill="none" stroke="url(#gLeafL)" stroke-linecap="round" opacity="0.44">
+      <path d="M22 360 Q28 320 14 294" stroke-width="1.3"/>
+      <path d="M74 360 Q64 316 50 286" stroke-width="1.5"/>
+      <path d="M148 360 Q158 318 176 290" stroke-width="1.4"/>
+      <path d="M204 360 Q208 328 220 304" stroke-width="1.2"/>
     </g>
-    <!-- Left meadow wildflowers -->
+    <!-- Coral poppy wildflower -->
     <g class="meadow-stem">
-      <path d="M84 358 Q96 254 128 158" fill="none" stroke="#4ca88e" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M104 282 Q138 264 152 278 Q128 294 104 282Z" fill="#5ec2a4" opacity="0.82"/>
-      <path d="M110 232 Q74 214 62 228 Q84 244 110 232Z" fill="#4ca88e" opacity="0.82"/>
-      ${petalBloom(128, 158, 18, 5, '#ef7a6d', '#ffd166')}
+      <path d="M84 360 Q96 254 128 160" fill="none" stroke="#479e84" stroke-width="2.1" stroke-linecap="round"/>
+      ${leaf(104, 284, 138, 264, 156, 278, 130, 296, 'gLeafL')}
+      ${leaf(110, 232, 74, 212, 58, 226, 82, 244, 'gLeafL')}
+      ${petalBloom(128, 160, 16, 5, 'gPoppy', '#f5c34d', '#fff4c8')}
     </g>
+    <!-- Periwinkle wisteria blossom -->
     <g class="meadow-stem alt">
-      <path d="M46 358 Q48 274 66 204" fill="none" stroke="#58b691" stroke-width="2" stroke-linecap="round"/>
-      <path d="M56 278 Q24 266 20 280 Q38 290 56 278Z" fill="#70c9a8" opacity="0.8"/>
-      ${petalBloom(66, 204, 16, 6, '#a995f5', '#ffe082')}
+      <path d="M46 360 Q48 274 66 204" fill="none" stroke="#53a88a" stroke-width="1.8" stroke-linecap="round"/>
+      ${leaf(56, 280, 24, 264, 16, 278, 38, 292, 'gLeafL')}
+      ${petalBloom(66, 204, 14.5, 6, 'gWist', '#f7cf62', '#fff6d1')}
     </g>
+    <!-- Sky bluebell pair -->
     <g class="meadow-stem">
-      <path d="M168 358 Q174 294 188 242" fill="none" stroke="#53ad8c" stroke-width="1.9" stroke-linecap="round"/>
-      <path d="M174 304 Q204 290 210 304 Q192 316 174 304Z" fill="#68c29f" opacity="0.82"/>
-      ${petalBloom(188, 242, 12, 5, '#6cb4ee', '#ffe38a')}
-      ${petalBloom(208, 260, 8.5, 5, '#8ac6f5', '#ffe38a')}
+      <path d="M168 360 Q174 294 188 242" fill="none" stroke="#4da385" stroke-width="1.7" stroke-linecap="round"/>
+      ${leaf(174, 304, 204, 288, 214, 302, 194, 316, 'gLeafL')}
+      ${petalBloom(188, 242, 10.8, 5, 'gBluebell', '#f5c954', '#fff5cc')}
+      ${petalBloom(208, 260, 7.6, 5, 'gBluebell', '#f5c954', '#fff5cc')}
     </g>
+    <!-- Buttercup sprig -->
     <g class="meadow-stem alt">
-      <path d="M126 358 Q130 310 140 278" fill="none" stroke="#58b691" stroke-width="1.7" stroke-linecap="round"/>
-      ${petalBloom(140, 278, 10, 5, '#f5c14e', '#fff3c4')}
+      <path d="M126 360 Q130 310 140 278" fill="none" stroke="#53a88a" stroke-width="1.5" stroke-linecap="round"/>
+      ${petalBloom(140, 278, 8.8, 5, 'gButter', '#e09826', '#fff6d1')}
     </g>
-    <!-- Friendly monarch butterfly fluttering gently -->
-    <g transform="translate(182 106) rotate(14)"><g class="meadow-critter">
-      <path d="M-2 -2 C-24 -22 -34 -2 -18 8 C-26 18 -10 26 -2 10Z" fill="#f28b50"/>
-      <path d="M2 -2 C24 -22 34 -2 18 8 C26 18 10 26 2 10Z" fill="#f59f5b"/>
-      <path d="M-4 0 C-16 -12 -22 -1 -12 5Z M4 0 C16 -12 22 -1 12 5Z" fill="#ffd166" opacity="0.88"/>
-      <circle cx="-18" cy="-4" r="1.5" fill="#fff7e6"/>
-      <circle cx="18" cy="-4" r="1.5" fill="#fff7e6"/>
-      <ellipse cx="0" cy="4" rx="2.3" ry="10.5" fill="#2c2440"/>
-      <path d="M-1 -6 Q-6 -14 -10 -12 M1 -6 Q6 -14 10 -12" stroke="#2c2440" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <!-- Sculpted monarch butterfly with shaded wings & delicate veins -->
+    <path d="M138 148 Q162 126 184 108 Q214 86 244 96" fill="none" stroke="#b09bf0" stroke-width="1.05" stroke-dasharray="2.5 4.5" opacity="0.45"/>
+    <g transform="translate(184 106) rotate(14)"><g class="meadow-critter">
+      <path d="M-2 -2 C-24 -24 -36 -2 -18 9 C-27 19 -11 27 -2 10Z" fill="url(#gMonarch)" stroke="#4a2634" stroke-width="0.9" stroke-opacity="0.45"/>
+      <path d="M2 -2 C24 -24 36 -2 18 9 C27 19 11 27 2 10Z" fill="url(#gMonarch)" stroke="#4a2634" stroke-width="0.9" stroke-opacity="0.45"/>
+      <path d="M-3 0 C-15 -11 -23 -2 -13 5Z M3 0 C15 -11 23 -2 13 5Z" fill="#ffe28a" opacity="0.72"/>
+      <path d="M-3 1 L-20 -7 M-3 4 L-16 14 M3 1 L20 -7 M3 4 L16 14" stroke="#5c2d3a" stroke-width="0.65" stroke-opacity="0.48"/>
+      <circle cx="-22" cy="-6" r="1.2" fill="#fff7e6"/><circle cx="-25" cy="-1" r="1.0" fill="#fff7e6"/>
+      <circle cx="22" cy="-6" r="1.2" fill="#fff7e6"/><circle cx="25" cy="-1" r="1.0" fill="#fff7e6"/>
+      <ellipse cx="0" cy="4" rx="2.1" ry="10.2" fill="#2c2440"/>
+      <path d="M-1 -6 Q-6 -14 -10 -12 M1 -6 Q6 -14 10 -12" stroke="#2c2440" stroke-width="1.05" fill="none" stroke-linecap="round"/>
     </g></g>
-    <!-- Cheerful spotted ladybug resting on leaf -->
+    <!-- Glossy dewdrop ladybug perched on leaf -->
     <g transform="translate(128 278) rotate(-18)">
-      <ellipse cx="0" cy="0" rx="8.5" ry="7" fill="#e65757"/>
-      <circle cx="7.5" cy="0" r="3.4" fill="#26283d"/>
-      <line x1="-8" y1="0" x2="5" y2="0" stroke="#26283d" stroke-width="1.1"/>
-      <circle cx="-2.5" cy="-3" r="1.4" fill="#26283d"/>
-      <circle cx="2" cy="-2.6" r="1.3" fill="#26283d"/>
-      <circle cx="-2.5" cy="3" r="1.4" fill="#26283d"/>
-      <circle cx="2" cy="2.6" r="1.3" fill="#26283d"/>
-      <path d="M10 -2 L13 -4 M10 2 L13 4" stroke="#26283d" stroke-width="1" stroke-linecap="round"/>
+      <ellipse cx="0" cy="0" rx="8.2" ry="6.6" fill="url(#gLady)"/>
+      <circle cx="7.2" cy="0" r="3.2" fill="#26283d"/>
+      <line x1="-7.8" y1="0" x2="4.8" y2="0" stroke="#26283d" stroke-width="1.0"/>
+      <circle cx="-2.4" cy="-2.8" r="1.25" fill="#26283d"/><circle cx="1.8" cy="-2.4" r="1.15" fill="#26283d"/>
+      <circle cx="-2.4" cy="2.8" r="1.25" fill="#26283d"/><circle cx="1.8" cy="2.4" r="1.15" fill="#26283d"/>
+      <ellipse cx="-2.5" cy="-2.2" rx="2.2" ry="1.0" fill="#ffffff" opacity="0.34" transform="rotate(-18 -2.5 -2.2)"/>
+      <path d="M9.6 -1.8 L12.5 -3.6 M9.6 1.8 L12.5 3.6" stroke="#26283d" stroke-width="0.95" stroke-linecap="round"/>
     </g>
-    <!-- Friendly little green caterpillar peeking on lower left -->
-    <g transform="translate(86 336)">
-      <circle cx="-16" cy="4" r="4.5" fill="#77cf8e"/>
-      <circle cx="-9" cy="1" r="5" fill="#63c27f"/>
-      <circle cx="-1" cy="2" r="5.2" fill="#77cf8e"/>
-      <circle cx="7" cy="0" r="5.6" fill="#5cb878"/>
-      <circle cx="9.2" cy="-1.2" r="1.2" fill="#23263a"/>
-      <path d="M7.5 1.8 Q9.5 3.3 11.2 1.8" stroke="#23263a" stroke-width="1" fill="none" stroke-linecap="round"/>
-      <path d="M8 -5 L10 -10 M5 -5 L5 -10" stroke="#4ea068" stroke-width="1.1" stroke-linecap="round"/>
+    <!-- Friendly shaded green caterpillar -->
+    <g transform="translate(86 338)">
+      <circle cx="-15.5" cy="3.8" r="4.3" fill="#77cf8e"/>
+      <circle cx="-8.8" cy="1.2" r="4.8" fill="#63c27f"/>
+      <circle cx="-1.2" cy="2.0" r="5.0" fill="#77cf8e"/>
+      <circle cx="6.8" cy="0" r="5.5" fill="#59b475"/>
+      <circle cx="5.2" cy="-2.2" r="1.6" fill="#ffffff" opacity="0.28"/>
+      <circle cx="9.0" cy="-1.2" r="1.15" fill="#23263a"/>
+      <circle cx="9.3" cy="-1.5" r="0.35" fill="#ffffff"/>
+      <path d="M7.5 1.8 Q9.3 3.1 11.0 1.7" stroke="#23263a" stroke-width="0.95" fill="none" stroke-linecap="round"/>
+      <path d="M7.8 -5 L9.8 -9.5 M5.2 -5 L5.0 -9.5" stroke="#4ea068" stroke-width="1.0" stroke-linecap="round"/>
     </g>
   </svg>`;
 }
