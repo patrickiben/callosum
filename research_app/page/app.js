@@ -575,7 +575,11 @@ function startCompare() {
     `<canvas id="ambientCanvas" aria-hidden="true"></canvas>
     <div class="home-stage">
       <div class="intro">
-        <div class="over">Callosum · Research</div>
+        <div class="hero-brand" aria-hidden="true">
+          <img src="/icon.svg" width="30" height="30" alt="" />
+          <span class="brand-name">Callosum</span>
+          <span class="edition">Research</span>
+        </div>
         <h1>Compare two knowledge graphs.</h1>
         <p>Local Markdown, BibTeX, RIS, or GraphML — offline in WebAssembly.</p>
       </div>
