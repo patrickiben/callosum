@@ -241,6 +241,7 @@ pub fn replay(events: &[Value], drift: bool) -> Vec<Value> {
 
         let kind = v["kind"].as_str().unwrap_or("Task");
         let (def_role, def_mandate) = promorph_role(kind);
+        let (def_ctx, def_bud, def_ro, def_ws, def_stop, def_gate) = promorph_ctx_defaults(kind);
         let pm = v.get("promorph");
         let role = pm
             .and_then(|p| p["role"].as_str())
@@ -258,6 +259,42 @@ pub fn replay(events: &[Value], drift: bool) -> Vec<Value> {
             .or_else(|| v["scope"].as_str().filter(|s| !s.is_empty()))
             .or_else(|| v["title"].as_str())
             .unwrap_or("")
+            .to_string();
+        let ctx_mode = pm
+            .and_then(|p| p["context_mode"].as_str())
+            .filter(|s| CONTEXT_MODES.contains(s))
+            .unwrap_or(def_ctx)
+            .to_string();
+        let token_budget = pm
+            .and_then(|p| p["token_budget"].as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(def_bud)
+            .to_string();
+        let read_only = pm
+            .and_then(|p| p["read_only"].as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(def_ro)
+            .to_string();
+        let dispatch_loc = if v.get("dispatch").is_some_and(|d| !d.is_null()) {
+            v["location"].as_str().filter(|s| !s.is_empty())
+        } else {
+            None
+        };
+        let write_scope = pm
+            .and_then(|p| p["write_scope"].as_str())
+            .filter(|s| !s.is_empty())
+            .or(dispatch_loc)
+            .unwrap_or(def_ws)
+            .to_string();
+        let stop_rule = pm
+            .and_then(|p| p["stop_rule"].as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(def_stop)
+            .to_string();
+        let verify_gate = pm
+            .and_then(|p| p["verify_gate"].as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(def_gate)
             .to_string();
 
         let voice = if status == "Issue" {
@@ -286,6 +323,12 @@ pub fn replay(events: &[Value], drift: bool) -> Vec<Value> {
             "mandate": mandate,
             "deliverable": deliverable,
             "voice": voice,
+            "context_mode": ctx_mode,
+            "token_budget": token_budget,
+            "read_only": read_only,
+            "write_scope": write_scope,
+            "stop_rule": stop_rule,
+            "verify_gate": verify_gate,
         });
     }
 

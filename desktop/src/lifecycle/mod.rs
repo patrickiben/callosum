@@ -58,6 +58,94 @@ pub const CHECK_FIELDS: &[&str] = &[
 /// Desktop base64 inline upload limit raised to 250 MB; direct local folder capture has NO size cap!
 pub const MAX_INLINE_ARCHIVE_BYTES: usize = 250_000_000;
 
+pub const CONTEXT_MODES: &[&str] = &["isolated", "minimal_anchor", "witness_only", "full_branch"];
+pub const PROMORPH_EXTRA_KEYS: &[&str] = &[
+    "context_mode",
+    "token_budget",
+    "read_only",
+    "write_scope",
+    "stop_rule",
+    "verify_gate",
+];
+
+pub fn promorph_ctx_defaults(
+    kind: &str,
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
+    match kind {
+        "Question" => (
+            "full_branch",
+            "32k",
+            "Keep original Stage 1 decisions immutable.",
+            "Anchor & scope contract only",
+            "Stop and pin a new Anchor revision whenever core scope changes.",
+            "Signed project anchor + completion criteria.",
+        ),
+        "Source" => (
+            "witness_only",
+            "16k",
+            "Treat all raw primary files as read-only; never edit originals.",
+            "Read-only manifest & SHA-256 inventory",
+            "Stop immediately on missing file, schema mismatch, or unverified provenance.",
+            "Exact file census + SHA-256 manifest.",
+        ),
+        "Decision" => (
+            "minimal_anchor",
+            "24k",
+            "Preserve pinned anchor and raw input definitions unchanged.",
+            "Written contract / estimand spec",
+            "Stop if assumptions conflict with upstream inputs or lack a falsification test.",
+            "Explicit boundary & unit contract.",
+        ),
+        "Run" => (
+            "isolated",
+            "32k",
+            "Read-only upstream inputs; no silent fallback or parameter drift.",
+            "Deterministic output artifacts & run log",
+            "Stop on first invariant violation, NaN, or unexpected step-count blowup.",
+            "Clean reproducible run + deterministic hashes.",
+        ),
+        "Result" => (
+            "full_branch",
+            "32k",
+            "Do not alter primary data or hide failed controls.",
+            "Verified summary & exact bounds/limits",
+            "Stop if any upstream input is under Review, Issue, or open Evidence Hold.",
+            "Every claim traced to checked upstream hashes.",
+        ),
+        "Check" => (
+            "isolated",
+            "16k",
+            "Clean-room verification only; zero shared scratch caches or author bias.",
+            "Read-only verification verdict & control log",
+            "Stop and flag Issue on first failed positive/negative control or unverified claim.",
+            "Independent positive + negative control pass.",
+        ),
+        "Handoff" => (
+            "isolated",
+            "16k",
+            "Keep all shared originals strictly read-only.",
+            "Declared relative target paths only (or text-only)",
+            "Stop at acceptance test or first blocking conflict; never touch undeclared files.",
+            "Acceptance test pass + explicit handoff Release.",
+        ),
+        _ => (
+            "minimal_anchor",
+            "24k",
+            "Do not alter upstream checked artifacts.",
+            "Scoped subtask plan or patch",
+            "Stop after 2 failed attempts or scope creep; save a branch checkpoint.",
+            "Concrete definition of done checked against parent.",
+        ),
+    }
+}
+
 pub fn promorph_role(kind: &str) -> (&'static str, &'static str) {
     match kind {
         "Question" => (

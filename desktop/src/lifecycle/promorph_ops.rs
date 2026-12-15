@@ -74,6 +74,16 @@ impl LifecycleStore {
             .get("chain_gate")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let def_ctx_raw = req_field(data, "default_context_mode", false, 40)?;
+        let def_ctx_override = if CONTEXT_MODES.contains(&def_ctx_raw.as_str()) {
+            def_ctx_raw
+        } else {
+            String::new()
+        };
+        let def_budget_override = req_field(data, "token_budget", false, 40)?;
+        let def_ro_override = req_field(data, "read_only", false, 1200)?;
+        let def_stop_override = req_field(data, "stop_rule", false, 1200)?;
+        let def_gate_override = req_field(data, "verify_gate", false, 1200)?;
 
         for (idx, line) in lines.iter().enumerate() {
             let parts: Vec<&str> = line.split('|').map(str::trim).collect();
@@ -97,6 +107,16 @@ impl LifecycleStore {
                 parts[3]
             } else {
                 default_cycle[idx.min(default_cycle.len() - 1)]
+            };
+            let st_ctx = if parts.len() > 4 && CONTEXT_MODES.contains(&parts[4]) {
+                parts[4].to_string()
+            } else {
+                def_ctx_override.clone()
+            };
+            let st_ws = if parts.len() > 5 {
+                clean_str(parts[5], 1200)?.trim().to_string()
+            } else {
+                String::new()
             };
             let (def_role, _) = promorph_role(st_kind);
             let role_final = if st_role.is_empty() {
@@ -129,6 +149,29 @@ impl LifecycleStore {
                 st_deliv
             };
 
+            let mut pm_obj = serde_json::Map::new();
+            pm_obj.insert("role".to_string(), json!(role_final));
+            pm_obj.insert("mandate".to_string(), json!(mandate));
+            pm_obj.insert("deliverable".to_string(), json!(eff_deliv));
+            if !st_ctx.is_empty() {
+                pm_obj.insert("context_mode".to_string(), json!(st_ctx));
+            }
+            if !def_budget_override.is_empty() {
+                pm_obj.insert("token_budget".to_string(), json!(def_budget_override));
+            }
+            if !def_ro_override.is_empty() {
+                pm_obj.insert("read_only".to_string(), json!(def_ro_override));
+            }
+            if !st_ws.is_empty() {
+                pm_obj.insert("write_scope".to_string(), json!(st_ws));
+            }
+            if !def_stop_override.is_empty() {
+                pm_obj.insert("stop_rule".to_string(), json!(def_stop_override));
+            }
+            if !def_gate_override.is_empty() {
+                pm_obj.insert("verify_gate".to_string(), json!(def_gate_override));
+            }
+
             proj = self.add_or_revise_step(
                 &project_id,
                 &json!({
@@ -140,11 +183,7 @@ impl LifecycleStore {
                     "notes": mandate,
                     "state": "Planned",
                     "exception": format!("ProMorph subtask #{}", idx + 1),
-                    "promorph": {
-                        "role": role_final,
-                        "mandate": mandate,
-                        "deliverable": eff_deliv,
-                    }
+                    "promorph": Value::Object(pm_obj),
                 }),
                 stage1_lookup,
             )?;
@@ -186,7 +225,7 @@ impl LifecycleStore {
         let digest_str = a["digest"].as_str().unwrap_or("");
         let head_str = events.last().unwrap()["hash"].as_str().unwrap_or("");
         let mut lines = vec![
-            format!("# ProMorph Project Roster · {}", root_title),
+            format!("# ProMorph Context & Project Roster · {}", root_title),
             String::new(),
             format!(
                 "- Anchor: {} (`{}`)",
@@ -199,17 +238,17 @@ impl LifecycleStore {
                 events.len()
             ),
             String::new(),
-            "| Role | Owner | Deliverable | Status | Live PM Voice |".to_string(),
-            "| --- | --- | --- | --- | --- |".to_string(),
+            "| Role | Context Mode | Budget | Deliverable | Status | Live PM Voice |".to_string(),
+            "| --- | --- | --- | --- | --- | --- |".to_string(),
         ];
         for n in &current_nodes {
             let pm = &n["promorph_view"];
-            let ow = n["owner"].as_str().filter(|s| !s.is_empty()).unwrap_or("—");
             lines.push(format!(
-                "| **{}** (`{}`) | {} | {} | `{}` | {} |",
+                "| **{}** (`{}`) | `{}` | `{}` | {} | `{}` | {} |",
                 pm["role"].as_str().unwrap_or(""),
                 n["kind"].as_str().unwrap_or(""),
-                ow,
+                pm["context_mode"].as_str().unwrap_or(""),
+                pm["token_budget"].as_str().unwrap_or(""),
                 n["title"].as_str().unwrap_or(""),
                 n["status"].as_str().unwrap_or(""),
                 pm["voice"].as_str().unwrap_or("")
@@ -217,7 +256,7 @@ impl LifecycleStore {
         }
         lines.extend([
             String::new(),
-            "## Role Mandates & Dependencies".to_string(),
+            "## Role Mandates & Context Engineering Contracts".to_string(),
             String::new(),
         ]);
         for n in &current_nodes {
@@ -256,6 +295,27 @@ impl LifecycleStore {
             lines.push(format!(
                 "- **Deliverable:** {}",
                 pm["deliverable"].as_str().unwrap_or("")
+            ));
+            lines.push(format!(
+                "- **Context policy:** `{}` · budget `{}`",
+                pm["context_mode"].as_str().unwrap_or(""),
+                pm["token_budget"].as_str().unwrap_or("")
+            ));
+            lines.push(format!(
+                "- **Read-only guardrails:** {}",
+                pm["read_only"].as_str().unwrap_or("")
+            ));
+            lines.push(format!(
+                "- **Authorized write scope:** {}",
+                pm["write_scope"].as_str().unwrap_or("")
+            ));
+            lines.push(format!(
+                "- **Stop / compaction rule:** {}",
+                pm["stop_rule"].as_str().unwrap_or("")
+            ));
+            lines.push(format!(
+                "- **Verification gate:** {}",
+                pm["verify_gate"].as_str().unwrap_or("")
             ));
             lines.push(format!("- **Depends on:** {}", deps));
             lines.push(format!(

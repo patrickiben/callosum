@@ -649,11 +649,25 @@ impl LifecycleStore {
             let d = clean_json_str(pm_in.get("deliverable"), 1200)?
                 .trim()
                 .to_string();
-            if !r.is_empty() || !m.is_empty() || !d.is_empty() {
-                info.insert(
-                    "promorph".to_string(),
-                    json!({"role": r, "mandate": m, "deliverable": d}),
-                );
+            let mut extras: Vec<(&str, String)> = Vec::new();
+            for &ek in PROMORPH_EXTRA_KEYS {
+                let mut val = clean_json_str(pm_in.get(ek), 1200)?.trim().to_string();
+                if ek == "context_mode" && !val.is_empty() && !CONTEXT_MODES.contains(&val.as_str()) {
+                    val.clear();
+                }
+                if !val.is_empty() {
+                    extras.push((ek, val));
+                }
+            }
+            if !r.is_empty() || !m.is_empty() || !d.is_empty() || !extras.is_empty() {
+                let mut pm_map = serde_json::Map::new();
+                pm_map.insert("role".to_string(), json!(r));
+                pm_map.insert("mandate".to_string(), json!(m));
+                pm_map.insert("deliverable".to_string(), json!(d));
+                for (ek, val) in extras {
+                    pm_map.insert(ek.to_string(), json!(val));
+                }
+                info.insert("promorph".to_string(), Value::Object(pm_map));
             }
         }
 

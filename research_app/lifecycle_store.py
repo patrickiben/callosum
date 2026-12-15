@@ -33,6 +33,74 @@ PROMORPH_ROLES = {
     "Check": ("Red-Team Reviewer", "I own independent verification, negative controls, and sign-off."),
     "Handoff": ("External Specialist", "I own one isolated assignment within frozen targets and acceptance tests."),
 }
+CONTEXT_MODES = ("isolated", "minimal_anchor", "witness_only", "full_branch")
+PROMORPH_CTX_DEFAULTS = {
+    "Question": (
+        "full_branch",
+        "32k",
+        "Keep original Stage 1 decisions immutable.",
+        "Anchor & scope contract only",
+        "Stop and pin a new Anchor revision whenever core scope changes.",
+        "Signed project anchor + completion criteria.",
+    ),
+    "Source": (
+        "witness_only",
+        "16k",
+        "Treat all raw primary files as read-only; never edit originals.",
+        "Read-only manifest & SHA-256 inventory",
+        "Stop immediately on missing file, schema mismatch, or unverified provenance.",
+        "Exact file census + SHA-256 manifest.",
+    ),
+    "Decision": (
+        "minimal_anchor",
+        "24k",
+        "Preserve pinned anchor and raw input definitions unchanged.",
+        "Written contract / estimand spec",
+        "Stop if assumptions conflict with upstream inputs or lack a falsification test.",
+        "Explicit boundary & unit contract.",
+    ),
+    "Task": (
+        "minimal_anchor",
+        "24k",
+        "Do not alter upstream checked artifacts.",
+        "Scoped subtask plan or patch",
+        "Stop after 2 failed attempts or scope creep; save a branch checkpoint.",
+        "Concrete definition of done checked against parent.",
+    ),
+    "Run": (
+        "isolated",
+        "32k",
+        "Read-only upstream inputs; no silent fallback or parameter drift.",
+        "Deterministic output artifacts & run log",
+        "Stop on first invariant violation, NaN, or unexpected step-count blowup.",
+        "Clean reproducible run + deterministic hashes.",
+    ),
+    "Result": (
+        "full_branch",
+        "32k",
+        "Do not alter primary data or hide failed controls.",
+        "Verified summary & exact bounds/limits",
+        "Stop if any upstream input is under Review, Issue, or open Evidence Hold.",
+        "Every claim traced to checked upstream hashes.",
+    ),
+    "Check": (
+        "isolated",
+        "16k",
+        "Clean-room verification only; zero shared scratch caches or author bias.",
+        "Read-only verification verdict & control log",
+        "Stop and flag Issue on first failed positive/negative control or unverified claim.",
+        "Independent positive + negative control pass.",
+    ),
+    "Handoff": (
+        "isolated",
+        "16k",
+        "Keep all shared originals strictly read-only.",
+        "Declared relative target paths only (or text-only)",
+        "Stop at acceptance test or first blocking conflict; never touch undeclared files.",
+        "Acceptance test pass + explicit handoff Release.",
+    ),
+}
+PROMORPH_EXTRA_KEYS = ("context_mode", "token_budget", "read_only", "write_scope", "stop_rule", "verify_gate")
 DETAIL_FIELDS = (
     "owner",
     "notes",
@@ -409,9 +477,18 @@ def replay(events, drift=False):
         v["status"] = status
         pm = v.get("promorph") or {}
         def_role, def_mandate = PROMORPH_ROLES.get(v["kind"], ("Workstream Owner", "I own this deliverable."))
+        def_ctx, def_bud, def_ro, def_ws, def_stop, def_gate = PROMORPH_CTX_DEFAULTS.get(
+            v["kind"], PROMORPH_CTX_DEFAULTS["Task"]
+        )
         role = pm.get("role") or def_role
         mandate = pm.get("mandate") or def_mandate
         deliverable = pm.get("deliverable") or v.get("scope") or v["title"]
+        ctx_mode = pm.get("context_mode") if pm.get("context_mode") in CONTEXT_MODES else def_ctx
+        token_budget = pm.get("token_budget") or def_bud
+        read_only = pm.get("read_only") or def_ro
+        write_scope = pm.get("write_scope") or (v.get("location") if v.get("dispatch") else "") or def_ws
+        stop_rule = pm.get("stop_rule") or def_stop
+        verify_gate = pm.get("verify_gate") or def_gate
         if status == "Issue":
             voice = "Blocked by an active issue or evidence hold — downstream owners must pause."
         elif status == "New decision":
@@ -428,7 +505,18 @@ def replay(events, drift=False):
             voice = "Assigned out; waiting for return and explicit release."
         else:
             voice = "In progress — preparing deliverable for independent check."
-        v["promorph_view"] = dict(role=role, mandate=mandate, deliverable=deliverable, voice=voice)
+        v["promorph_view"] = dict(
+            role=role,
+            mandate=mandate,
+            deliverable=deliverable,
+            voice=voice,
+            context_mode=ctx_mode,
+            token_budget=token_budget,
+            read_only=read_only,
+            write_scope=write_scope,
+            stop_rule=stop_rule,
+            verify_gate=verify_gate,
+        )
     return versions
 
 
@@ -925,12 +1013,19 @@ class LifecycleStore:
         ident = uid()
         pm_in = data.get("promorph") if isinstance(data.get("promorph"), dict) else {}
         pm_rec = None
-        if any(clean(pm_in.get(k, ""), 1000).strip() for k in ("role", "mandate", "deliverable")):
+        pm_all_keys = ("role", "mandate", "deliverable", *PROMORPH_EXTRA_KEYS)
+        if any(clean(pm_in.get(k, ""), 1200).strip() for k in pm_all_keys):
             pm_rec = {
                 "role": clean(pm_in.get("role", ""), 120).strip(),
                 "mandate": clean(pm_in.get("mandate", ""), 1200).strip(),
                 "deliverable": clean(pm_in.get("deliverable", ""), 1200).strip(),
             }
+            for ek in PROMORPH_EXTRA_KEYS:
+                val = clean(pm_in.get(ek, ""), 1200).strip()
+                if ek == "context_mode" and val and val not in CONTEXT_MODES:
+                    val = ""
+                if val:
+                    pm_rec[ek] = val
         rec = dict(
             op="record",
             id=ident,
@@ -1241,6 +1336,13 @@ class LifecycleStore:
 
         created_ids = []
         default_cycle = ("Source", "Decision", "Task", "Run", "Result", "Check")
+        def_ctx_override = clean(data.get("default_context_mode", ""), 40).strip()
+        if def_ctx_override not in CONTEXT_MODES:
+            def_ctx_override = ""
+        def_budget_override = clean(data.get("token_budget", ""), 40).strip()
+        def_ro_override = clean(data.get("read_only", ""), 1200).strip()
+        def_stop_override = clean(data.get("stop_rule", ""), 1200).strip()
+        def_gate_override = clean(data.get("verify_gate", ""), 1200).strip()
         for idx, line in enumerate(raw_lines):
             parts = [p.strip() for p in line.split("|")]
             st_title = clean(parts[0], 220).strip()
@@ -1248,12 +1350,27 @@ class LifecycleStore:
             st_role = clean(parts[1], 120).strip() if len(parts) > 1 else ""
             st_deliv = clean(parts[2], 1200).strip() if len(parts) > 2 else ""
             st_kind = parts[3] if len(parts) > 3 and parts[3] in KINDS[1:] else default_cycle[min(idx, len(default_cycle) - 1)]
+            st_ctx = parts[4] if len(parts) > 4 and parts[4] in CONTEXT_MODES else def_ctx_override
+            st_ws = clean(parts[5], 1200).strip() if len(parts) > 5 else ""
             def_role, def_mandate = PROMORPH_ROLES.get(st_kind, ("Workstream Owner", "I own this deliverable."))
             role_final = st_role or def_role
             mandate = f"As {role_final}, I own “{st_title}” and deliver {st_deliv or 'a verified artifact'} before downstream work proceeds."
             # Optional chaining: a final Check/Result node can depend on earlier sibling subtasks when chain_gate is True
             chain_gate = bool(data.get("chain_gate")) and idx == len(raw_lines) - 1 and len(created_ids) >= 2 and st_kind in ("Result", "Check")
             parents = list(created_ids) if chain_gate else [parent_id]
+            pm_payload = dict(role=role_final, mandate=mandate, deliverable=st_deliv or st_title)
+            if st_ctx:
+                pm_payload["context_mode"] = st_ctx
+            if def_budget_override:
+                pm_payload["token_budget"] = def_budget_override
+            if def_ro_override:
+                pm_payload["read_only"] = def_ro_override
+            if st_ws:
+                pm_payload["write_scope"] = st_ws
+            if def_stop_override:
+                pm_payload["stop_rule"] = def_stop_override
+            if def_gate_override:
+                pm_payload["verify_gate"] = def_gate_override
             proj = self.add_or_revise_step(
                 project_id,
                 dict(
@@ -1265,7 +1382,7 @@ class LifecycleStore:
                     notes=mandate,
                     state="Planned",
                     exception=f"ProMorph subtask #{idx + 1}",
-                    promorph=dict(role=role_final, mandate=mandate, deliverable=st_deliv or st_title),
+                    promorph=pm_payload,
                 ),
             )
             created_ids.append(proj["nodes"][-1]["id"])
@@ -1279,26 +1396,31 @@ class LifecycleStore:
         a = compute_anchor(events)
         current_nodes = [n for n in nodes.values() if n["current"] == n["id"]]
         lines = [
-            f"# ProMorph Project Roster · {nodes[a['root']]['title']}",
+            f"# ProMorph Context & Project Roster · {nodes[a['root']]['title']}",
             "",
             f"- Anchor: {a['statement']} (`{a['digest'][:12]}`)",
             f"- Chain head: `{events[-1]['hash'][:16]}` ({len(events)} events)",
             "",
-            "| Role | Owner | Deliverable | Status | Live PM Voice |",
-            "| --- | --- | --- | --- | --- |",
+            "| Role | Context Mode | Budget | Deliverable | Status | Live PM Voice |",
+            "| --- | --- | --- | --- | --- | --- |",
         ]
         for n in current_nodes:
             pm = n["promorph_view"]
             lines.append(
-                f"| **{pm['role']}** (`{n['kind']}`) | {n.get('owner') or '—'} | {n['title']} | `{n['status']}` | {pm['voice']} |"
+                f"| **{pm['role']}** (`{n['kind']}`) | `{pm['context_mode']}` | `{pm['token_budget']}` | {n['title']} | `{n['status']}` | {pm['voice']} |"
             )
-        lines.extend(["", "## Role Mandates & Dependencies", ""])
+        lines.extend(["", "## Role Mandates & Context Engineering Contracts", ""])
         for n in current_nodes:
             pm = n["promorph_view"]
             deps = ", ".join(nodes[p]["promorph_view"]["role"] + " (" + nodes[p]["title"] + ")" for p in n["parents"]) or "None (Project Root)"
             lines.append(f"### {pm['role']} — {n['title']} (`{n['status']}`)")
             lines.append(f"- **Mandate:** {pm['mandate']}")
             lines.append(f"- **Deliverable:** {pm['deliverable']}")
+            lines.append(f"- **Context policy:** `{pm['context_mode']}` · budget `{pm['token_budget']}`")
+            lines.append(f"- **Read-only guardrails:** {pm['read_only']}")
+            lines.append(f"- **Authorized write scope:** {pm['write_scope']}")
+            lines.append(f"- **Stop / compaction rule:** {pm['stop_rule']}")
+            lines.append(f"- **Verification gate:** {pm['verify_gate']}")
             lines.append(f"- **Depends on:** {deps}")
             lines.append(f"- **Current status:** {pm['voice']}")
             lines.append("")
