@@ -243,15 +243,15 @@ function mountMeadowAmbient() {
     return [x, y];
   }
   function drawIdeaBulb(g, x, y, tilt, sc, pulse, dark, hue) {
-    const glowR = (dark ? 26 : 22) * sc * (0.68 + 0.52 * pulse);
-    const coreWarm = hue === 'amber' ? [255, 198, 92] : hue === 'honey' ? [255, 224, 126] : [255, 214, 102];
+    const glowR = (dark ? 16.5 : 13.5) * sc * (0.58 + 0.42 * pulse);
+    const coreWarm = hue === 'amber' ? [255, 192, 82] : hue === 'honey' ? [255, 220, 118] : [255, 208, 96];
 
-    // 1. Soft breathing firefly lantern halo
+    // 1. Tight, delicate firefly glow hugging the filament (never washing out surrounding art)
     g.save();
     if (dark) g.globalCompositeOperation = 'lighter';
-    const aura = g.createRadialGradient(x, y - 2 * sc, 1, x, y - 2 * sc, glowR);
-    aura.addColorStop(0, `rgba(255, 249, 214, ${(dark ? 0.24 + 0.42 * pulse : 0.16 + 0.26 * pulse).toFixed(3)})`);
-    aura.addColorStop(0.36, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, ${(dark ? 0.14 + 0.28 * pulse : 0.09 + 0.17 * pulse).toFixed(3)})`);
+    const aura = g.createRadialGradient(x, y - 2 * sc, 0.6, x, y - 2 * sc, glowR);
+    aura.addColorStop(0, `rgba(255, 244, 196, ${(dark ? 0.12 + 0.22 * pulse : 0.08 + 0.13 * pulse).toFixed(3)})`);
+    aura.addColorStop(0.38, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, ${(dark ? 0.06 + 0.13 * pulse : 0.04 + 0.08 * pulse).toFixed(3)})`);
     aura.addColorStop(1, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, 0)`);
     g.fillStyle = aura;
     g.beginPath();
@@ -259,25 +259,24 @@ function mountMeadowAmbient() {
     g.fill();
     g.restore();
 
-    // 2. Sculpted miniature glass idea lightbulb
+    // 2. Sheer blown-glass miniature Edison bulb with crisp visible incandescent filament
     g.save();
     g.translate(x, y);
     g.rotate(tilt);
-    g.scale(sc, sc);
-    const bodyAlpha = dark ? 0.62 + 0.36 * pulse : 0.56 + 0.36 * pulse;
-    g.globalAlpha = bodyAlpha;
+    g.scale(sc * 1.08, sc * 1.08);
+    g.globalAlpha = dark ? 0.58 + 0.34 * pulse : 0.54 + 0.34 * pulse;
 
-    // Subtle peak-swell "idea" radiance ticks around bulb crown
-    if (pulse > 0.35) {
-      const rayA = ((pulse - 0.35) / 0.65) * (dark ? 0.68 : 0.52);
+    // Whisper-fine peak-swell "idea" ticks (only at top of firefly pulse)
+    if (pulse > 0.52) {
+      const rayA = ((pulse - 0.52) / 0.48) * (dark ? 0.46 : 0.36);
       g.save();
-      g.strokeStyle = dark ? `rgba(255, 236, 168, ${rayA.toFixed(3)})` : `rgba(218, 146, 36, ${rayA.toFixed(3)})`;
-      g.lineWidth = 0.85;
+      g.strokeStyle = dark ? `rgba(255, 232, 162, ${rayA.toFixed(3)})` : `rgba(206, 134, 28, ${rayA.toFixed(3)})`;
+      g.lineWidth = 0.72;
       g.lineCap = 'round';
       for (let i = -2; i <= 2; i++) {
-        const ang = -Math.PI / 2 + i * 0.44;
+        const ang = -Math.PI / 2 + i * 0.46;
         const r1 = 8.4;
-        const r2 = 10.6 + 1.4 * pulse;
+        const r2 = 10.1 + 1.0 * pulse;
         g.beginPath();
         g.moveTo(Math.cos(ang) * r1, -2.2 + Math.sin(ang) * r1);
         g.lineTo(Math.cos(ang) * r2, -2.2 + Math.sin(ang) * r2);
@@ -286,63 +285,84 @@ function mountMeadowAmbient() {
       g.restore();
     }
 
-    // Classic teardrop Edison bulb envelope
+    // Classic teardrop Edison bulb envelope (sheer translucent glass so filament is unmistakable)
     g.beginPath();
     g.moveTo(0, -8.5);
-    g.bezierCurveTo(4.7, -8.5, 6.2, -4.4, 5.2, -1.1);
-    g.bezierCurveTo(4.5, 1.3, 2.8, 2.3, 2.5, 4.3);
-    g.lineTo(-2.5, 4.3);
-    g.bezierCurveTo(-2.8, 2.3, -4.5, 1.3, -5.2, -1.1);
-    g.bezierCurveTo(-6.2, -4.4, -4.7, -8.5, 0, -8.5);
+    g.bezierCurveTo(4.8, -8.5, 6.3, -4.4, 5.2, -1.0);
+    g.bezierCurveTo(4.5, 1.4, 2.8, 2.4, 2.45, 4.3);
+    g.lineTo(-2.45, 4.3);
+    g.bezierCurveTo(-2.8, 2.4, -4.5, 1.4, -5.2, -1.0);
+    g.bezierCurveTo(-6.3, -4.4, -4.8, -8.5, 0, -8.5);
     g.closePath();
 
-    const glass = g.createRadialGradient(-1.2, -3.5, 0.5, 0, -2, 8.2);
-    glass.addColorStop(0, dark ? `rgba(255, 253, 234, ${(0.72 + 0.28 * pulse).toFixed(3)})` : `rgba(255, 252, 224, ${(0.88 + 0.12 * pulse).toFixed(3)})`);
-    glass.addColorStop(0.55, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, ${(dark ? 0.56 + 0.34 * pulse : 0.62 + 0.28 * pulse).toFixed(3)})`);
-    glass.addColorStop(1, dark ? 'rgba(232, 158, 56, 0.30)' : 'rgba(218, 146, 40, 0.34)');
+    const glass = g.createRadialGradient(0, -2.2, 0.5, 0, -2.2, 8.2);
+    glass.addColorStop(0, dark ? `rgba(255, 236, 168, ${(0.08 + 0.16 * pulse).toFixed(3)})` : `rgba(255, 242, 186, ${(0.2 + 0.18 * pulse).toFixed(3)})`);
+    glass.addColorStop(0.68, `rgba(${coreWarm[0]}, ${coreWarm[1]}, ${coreWarm[2]}, ${(dark ? 0.05 + 0.1 * pulse : 0.1 + 0.12 * pulse).toFixed(3)})`);
+    glass.addColorStop(1, dark ? `rgba(255, 238, 190, ${(0.18 + 0.14 * pulse).toFixed(3)})` : `rgba(202, 134, 34, ${(0.16 + 0.12 * pulse).toFixed(3)})`);
     g.fillStyle = glass;
     g.fill();
     g.strokeStyle = dark
-      ? `rgba(255, 238, 178, ${(0.52 + 0.36 * pulse).toFixed(3)})`
-      : `rgba(182, 118, 24, ${(0.44 + 0.32 * pulse).toFixed(3)})`;
-    g.lineWidth = 0.85;
-    g.stroke();
-
-    // Glowing inner miniature tungsten filament
-    g.beginPath();
-    g.moveTo(-1.3, 3.8);
-    g.lineTo(-1.1, -0.8);
-    g.quadraticCurveTo(0, -2.7, 1.1, -0.8);
-    g.lineTo(1.3, 3.8);
-    g.strokeStyle = dark
-      ? `rgba(255, 255, 244, ${(0.55 + 0.45 * pulse).toFixed(3)})`
-      : `rgba(216, 124, 16, ${(0.55 + 0.4 * pulse).toFixed(3)})`;
+      ? `rgba(255, 236, 186, ${(0.34 + 0.24 * pulse).toFixed(3)})`
+      : `rgba(176, 114, 26, ${(0.34 + 0.22 * pulse).toFixed(3)})`;
     g.lineWidth = 0.78;
-    g.lineCap = 'round';
     g.stroke();
 
-    // Tiny upper-left glass specular gleam
+    // Crisp glowing incandescent Edison filament (lead wires + coiled warm tungsten arch)
+    g.save();
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    // Subtle dark lead-in stems from glass base
     g.beginPath();
-    g.ellipse(-2.1, -4.6, 1.05, 2.0, -0.42, 0, Math.PI * 2);
-    g.fillStyle = 'rgba(255, 255, 255, 0.58)';
+    g.moveTo(-1.35, 4.1);
+    g.lineTo(-1.55, -0.5);
+    g.moveTo(1.35, 4.1);
+    g.lineTo(1.55, -0.5);
+    g.strokeStyle = dark ? 'rgba(210, 178, 128, 0.58)' : 'rgba(138, 92, 34, 0.55)';
+    g.lineWidth = 0.62;
+    g.stroke();
+
+    // Warm inner tungsten glow pass around coiled filament arch
+    g.beginPath();
+    g.moveTo(-1.55, -0.5);
+    g.quadraticCurveTo(-1.15, -3.5, -0.45, -2.1);
+    g.quadraticCurveTo(0, -3.9, 0.45, -2.1);
+    g.quadraticCurveTo(1.15, -3.5, 1.55, -0.5);
+    g.strokeStyle = dark
+      ? `rgba(255, 186, 64, ${(0.34 + 0.44 * pulse).toFixed(3)})`
+      : `rgba(242, 148, 22, ${(0.34 + 0.42 * pulse).toFixed(3)})`;
+    g.lineWidth = 2.05;
+    g.stroke();
+
+    // Razor-crisp bright incandescent filament core
+    g.strokeStyle = dark
+      ? `rgba(255, 252, 232, ${(0.76 + 0.24 * pulse).toFixed(3)})`
+      : `rgba(218, 114, 10, ${(0.78 + 0.22 * pulse).toFixed(3)})`;
+    g.lineWidth = 0.92;
+    g.stroke();
+    g.restore();
+
+    // Subtle curved glass specular highlight on upper-left rim
+    g.beginPath();
+    g.ellipse(-2.6, -4.6, 0.72, 1.85, -0.46, 0, Math.PI * 2);
+    g.fillStyle = dark ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.52)';
     g.fill();
 
     // Warm brushed-brass screw cap & base threads
-    g.fillStyle = dark ? '#c29a58' : '#a87d3c';
+    g.fillStyle = dark ? 'rgba(190, 152, 88, 0.82)' : 'rgba(166, 122, 58, 0.84)';
     g.beginPath();
-    g.roundRect(-2.35, 4.3, 4.7, 2.8, [0.5, 0.5, 1.3, 1.3]);
+    g.roundRect(-2.25, 4.3, 4.5, 2.75, [0.5, 0.5, 1.25, 1.25]);
     g.fill();
-    g.strokeStyle = dark ? 'rgba(42, 30, 14, 0.55)' : 'rgba(92, 62, 18, 0.48)';
+    g.strokeStyle = dark ? 'rgba(36, 26, 12, 0.55)' : 'rgba(84, 56, 18, 0.48)';
     g.lineWidth = 0.55;
     g.beginPath();
-    g.moveTo(-2.1, 5.3);
-    g.lineTo(2.1, 5.3);
-    g.moveTo(-1.9, 6.25);
-    g.lineTo(1.9, 6.25);
+    g.moveTo(-2.0, 5.25);
+    g.lineTo(2.0, 5.25);
+    g.moveTo(-1.8, 6.2);
+    g.lineTo(1.8, 6.2);
     g.stroke();
-    g.fillStyle = dark ? '#7e6132' : '#735324';
+    g.fillStyle = dark ? 'rgba(126, 98, 50, 0.85)' : 'rgba(114, 82, 36, 0.85)';
     g.beginPath();
-    g.arc(0, 7.45, 0.95, 0, Math.PI * 2);
+    g.arc(0, 7.4, 0.9, 0, Math.PI * 2);
     g.fill();
 
     g.restore();
@@ -412,12 +432,12 @@ function mountMeadowAmbient() {
         const pulse = Math.pow(wave, 2.2);
 
         // Whisper-soft fading golden wake dust behind moving bulb
-        for (let k = 1; k <= 3; k++) {
+        for (let k = 1; k <= 2; k++) {
           const [tx, ty] = fireflyPos(f, t - k * 340);
-          fctx.globalAlpha = (dark ? 0.28 : 0.2) * (1 - k * 0.26) * (0.3 + 0.7 * pulse);
+          fctx.globalAlpha = (dark ? 0.16 : 0.12) * (1 - k * 0.34) * (0.25 + 0.75 * pulse);
           fctx.fillStyle = dark ? '#ffe694' : '#e09a2b';
           fctx.beginPath();
-          fctx.arc(tx, ty + 2, (1.55 - k * 0.32) * f.sc, 0, Math.PI * 2);
+          fctx.arc(tx, ty + 2, (1.15 - k * 0.25) * f.sc, 0, Math.PI * 2);
           fctx.fill();
         }
         fctx.globalAlpha = 1;
