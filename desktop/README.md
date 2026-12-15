@@ -1,5 +1,13 @@
 # Callosum · Research Desktop (macOS Native Rust Edition)
 
+Join two research libraries, trace a connection that wording alone might miss, and judge candidate pairs before seeing their scores.
+
+**[YouTube tutorial](https://youtu.be/Dy8dLrSTCYA)** · **[Educational companion (PDF)](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Companion.pdf)** · [Interactive demo](https://patrickiben.github.io/callosum/research/) · [Chapters and transcript](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Transcript.md)
+
+<a href="https://youtu.be/Dy8dLrSTCYA"><img src="https://raw.githubusercontent.com/patrickiben/callosum/main/education/Callosum_Research_Thumbnail.png" width="448" alt="Watch Callosum Research: Offline Knowledge-Graph Pushouts, Blind Tests &amp; Reproducible Trees"></a>
+
+[Jump to the native macOS setup](#quick-start) · [Personal maps tutorial](../README.md#personal-maps)
+
 Standalone native macOS desktop workbench and multi-core Rust compute engine for **Callosum · Research**. Eliminates the 8 MB WebAssembly/Pyodide runtime in favor of an `8.2 MB` native Apple Silicon (`arm64`) binary with `rayon` multi-core parallelism, a hardened `127.0.0.1` loopback server (`axum`), and a native macOS `NSWindow` + `WKWebView` shell (`tao` + `wry`).
 
 ## Quick Start

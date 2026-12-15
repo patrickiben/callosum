@@ -1,12 +1,30 @@
 # Callosum
 
-**Find common ground between two knowledge maps.** Compare the ideas two people care about, see how each person connects them, and pick something to try together.
+Compare two maps of ideas. Start with [personal interests](#personal-maps) or [research notes](#callosum-research). Both demos run in your browser.
 
-**[Download Callosum.html](https://github.com/patrickiben/callosum/releases/latest/download/Callosum.html)** · **[Try the live demo](https://patrickiben.github.io/callosum/)** · [Explore the mathematics](METHODS.md) · [Build and test](DEVELOPMENT.md)
+## Personal maps
+
+Maya calls it stargazing. Leo calls it night skies. See how their links to photography bring the two notes together.
+
+**[YouTube tutorial](https://youtu.be/MnJPQFhY2jk)** · **[Educational companion (PDF)](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Companion.pdf)** · [Interactive demo](https://patrickiben.github.io/callosum/) · [Chapters and transcript](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Transcript.md)
+
+<a href="https://youtu.be/MnJPQFhY2jk"><img src="https://raw.githubusercontent.com/patrickiben/callosum/main/education/Callosum_YouTube_Thumbnail.png" width="448" alt="Watch Callosum: Find Hidden Common Ground Between Two Maps (Free &amp; Offline)"></a>
+
+**[Download Callosum.html](https://github.com/patrickiben/callosum/releases/latest/download/Callosum.html)** · [Explore the mathematics](METHODS.md) · [Build and test](DEVELOPMENT.md)
+
+## Callosum Research
+
+Join two research libraries, trace a connection that wording alone might miss, and judge candidate pairs before seeing their scores.
+
+**[YouTube tutorial](https://youtu.be/Dy8dLrSTCYA)** · **[Educational companion (PDF)](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Companion.pdf)** · [Interactive demo](https://patrickiben.github.io/callosum/research/) · [Chapters and transcript](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Transcript.md)
+
+<a href="https://youtu.be/Dy8dLrSTCYA"><img src="https://raw.githubusercontent.com/patrickiben/callosum/main/education/Callosum_Research_Thumbnail.png" width="448" alt="Watch Callosum Research: Offline Knowledge-Graph Pushouts, Blind Tests &amp; Reproducible Trees"></a>
+
+[Native macOS edition](desktop/README.md) · [Research example data](research_app/research_studio.py)
+
+## Try personal maps in a minute
 
 ![Two maps of interests joined through Cooking, Hiking and Photography, with a list of shared topics](images/compare.png)
-
-## Try it in a minute
 
 1. Open the demo and select **Try the example**. Maya and Leo share three interests. **Bridges** finds another 29 pairs of topics connected through a common neighbor.
 2. Open **Explore the math**. Find **Stargazing & Night skies**. Both topics connect only to Photography, yet the notes use quite different words (scoring **9.4 out of 100** when link names are ignored, or **15.6** when link names are included).
