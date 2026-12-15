@@ -671,6 +671,99 @@ def test_stage2_lifecycle_and_promorph():
         anon = ws.action("lc-export", {"project": pid, "kind": "structure"}, None)
         require(anon["schema"] == "callosum-lifecycle-structure/1" and "title" not in anon["nodes"][0], "Structure export leaked titles")
 
+        # 6. Adversarial ProMorph & Context Engineering invariants:
+        #    (a) Atomic pre-validation: bad line 2 must NOT create orphan project or append partial subtask!
+        projects_before = len(ws.action("lc-list", {}, None))
+        events_before = len(ws.action("lc-get", {"project": pid}, None)["events"])
+        for bad_pm in (
+            {"problem": "Orphan Guard", "subtasks": "Valid 1 | Lead | Out | Source\n   | Missing Title | Out | Run"},
+            {"project": pid, "parent": sub_target, "subtasks": "Step A | Role | Out | Task\n | Bad Line 2"},
+            {"project": pid, "parent": hf_id, "subtasks": "Illegal handoff child | Role | Out | Task"},
+        ):
+            caught_pm = False
+            try:
+                ws.action("lc-promorph", bad_pm, None)
+            except ValueError:
+                caught_pm = True
+            require(caught_pm, f"Invalid lc-promorph was not rejected: {bad_pm}")
+        require(len(ws.action("lc-list", {}, None)) == projects_before, "Failed lc-promorph leaked an orphan project!")
+        require(len(ws.action("lc-get", {"project": pid}, None)["events"]) == events_before, "Failed lc-promorph appended partial events!")
+
+        #    (b) 7-column ProMorph Context Engineering policies + revision inheritance + Context Brief + All-Pairs Hygiene
+        ctx_proj = ws.action(
+            "lc-promorph",
+            {
+                "problem": "Context Engineering | Pipe Audit",
+                "goal": "Zero-leak multi-agent context verification",
+                "token_budget": "120",
+                "read_only": "Keep raw benchmark vaults immutable.",
+                "stop_rule": "Stop on 1st failed control.",
+                "verify_gate": "Default gate pass.",
+                "subtasks": (
+                    "Ingest raw witnesses | Data Steward | Census JSON | Source | witness_only | ./outputs/shared/ | Exact SHA-256 match\n"
+                    "Parallel worker A | Worker A | Patch A | Run | isolated | outputs/shared/sub_a.json | Unit pass A\n"
+                    "Parallel worker B | Worker B | Patch B | Run | minimal_anchor | outputs/shared/sub_a.json, docs/ok.md | Unit pass B\n"
+                    "Leaky check | Auditor | Verdict | Check | full_branch | Read-only verdict"
+                ),
+                "chain_gate": False,
+            },
+            None,
+        )
+        cpid = ctx_proj["project"]
+        c_ids = ctx_proj["promorph_created"]
+        # Revise Parallel worker A WITHOUT passing promorph -> must inherit custom promorph contract!
+        rev_proj = ws.action(
+            "lc-record",
+            {
+                "project": cpid,
+                "replaces": c_ids[1],
+                "parents": [ctx_proj["anchor"]["root"]],
+                "title": "Parallel worker A (v2)",
+                "notes": "Refined solver tolerance",
+                "reason": "Tighter step control",
+            },
+            None,
+        )
+        w_a_v2 = rev_proj["nodes"][-1]
+        require(
+            w_a_v2["promorph_view"]["role"] == "Worker A"
+            and w_a_v2["promorph_view"]["context_mode"] == "isolated"
+            and w_a_v2["promorph_view"]["write_scope"] == "outputs/shared/sub_a.json"
+            and w_a_v2["promorph_view"]["verify_gate"] == "Unit pass A",
+            f"Revision lost ProMorph context contract: {w_a_v2['promorph_view']}",
+        )
+        # Decomposing replaced v1 (c_ids[1]) must fail loud
+        old_blocked = False
+        try:
+            ws.action("lc-promorph", {"project": cpid, "parent": c_ids[1], "subtasks": "Sub | R | D | Task"}, None)
+        except ValueError:
+            old_blocked = True
+        require(old_blocked, "Decomposing superseded v1 step was not blocked!")
+
+        # Check Role Context Brief pruning & token budget overrun (120-token tiny budget < ~220-token brief)
+        brief_iso = ws.action("lc-context-brief", {"project": cpid, "target": w_a_v2["id"]}, None)
+        brief_min = ws.action("lc-context-brief", {"project": cpid, "target": c_ids[2]}, None)
+        require(
+            brief_iso["context_mode"] == "isolated"
+            and brief_iso["budget_tokens"] == 120
+            and brief_iso["over_budget"] is True
+            and "Summary:" not in brief_iso["text"],
+            f"Isolated Context Brief pruning/budget wrong: {brief_iso}",
+        )
+        require("Summary:" in brief_min["text"], "minimal_anchor Context Brief omitted parent summary")
+
+        # Check Context Hygiene detects: directory-prefix / sibling write-scope collisions, isolation leak on Check, and budget overrun
+        hyg = ws.action("lc-hygiene", {"project": cpid}, None)
+        titles_hyg = " | ".join(f["title"] for f in hyg["findings"])
+        require(
+            "Parallel write-scope collision" in titles_hyg
+            and "Isolation leak" in titles_hyg
+            and "Context budget overrun" in titles_hyg,
+            f"Hygiene missed expected context defects: {hyg}",
+        )
+        roster_pipe = ws.action("lc-promorph-roster", {"project": cpid}, None)
+        require(r"\|" in roster_pipe["markdown"] or "Context Hygiene Audit" in roster_pipe["markdown"], "Roster missing hygiene/escaping")
+
 
 if __name__ == "__main__":
     test_hand_worked_graph_algorithms()

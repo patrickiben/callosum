@@ -34,6 +34,12 @@ PROMORPH_ROLES = {
     "Handoff": ("External Specialist", "I own one isolated assignment within frozen targets and acceptance tests."),
 }
 CONTEXT_MODES = ("isolated", "minimal_anchor", "witness_only", "full_branch")
+CONTEXT_MODE_LABELS = {
+    "isolated": "Isolated clean-room",
+    "minimal_anchor": "Anchored minimal",
+    "witness_only": "Witness-only (raw)",
+    "full_branch": "Synthesized branch",
+}
 PROMORPH_CTX_DEFAULTS = {
     "Question": (
         "full_branch",
@@ -572,6 +578,268 @@ def _similar_step(a, b):
     )
 
 
+def parse_token_budget(raw):
+    """Parse token budget strings like '24k', '1.5K', or '4096' into exact positive token counts."""
+    s = str(raw or "").strip().lower()
+    if not s:
+        return 24000
+    m_k = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)\s*k", s)
+    if m_k:
+        val = round(float(m_k.group(1)) * 1000)
+        return max(1, val)
+    m_n = re.fullmatch(r"([0-9]+)", s)
+    if m_n:
+        return max(1, int(m_n.group(1)))
+    return 24000
+
+
+def _extract_write_paths(write_scope):
+    """Extract normalized file/directory paths from a write_scope string, ignoring prose defaults."""
+    raw = str(write_scope or "").strip()
+    if not raw or raw.lower().startswith(("read-only", "text-only", "text only", "none")):
+        return []
+    out = []
+    for part in re.split(r"[,;\n]+", raw):
+        tok = part.strip().strip("`\"'")
+        if not tok or " " in tok:
+            continue
+        while tok.startswith("./"):
+            tok = tok[2:]
+        tok = tok.rstrip("/")
+        if not tok:
+            continue
+        if "/" in tok or re.search(r"\.[A-Za-z0-9]{1,10}$", tok):
+            key = tok.casefold()
+            if key not in out:
+                out.append(key)
+    return out
+
+
+def _paths_overlap(pa, pb):
+    return pa == pb or pa.startswith(pb + "/") or pb.startswith(pa + "/")
+
+
+def _md_cell(text):
+    return re.sub(r"\s+", " ", str(text or "")).strip().replace("|", r"\|")
+
+
+def compile_role_context_brief(project_id, events, nodes, target_id, drift=False):
+    """Compile a deterministic, policy-pruned, hash-pinned Role Context Brief for target_id."""
+    a = compute_anchor(events)
+    n = nodes[choice(target_id, nodes)]
+    pm = n.get("promorph_view") or {}
+    mode = pm.get("context_mode") if pm.get("context_mode") in CONTEXT_MODES else "minimal_anchor"
+    up_all = [k for k in trace_upstream(nodes, target_id) if k != target_id]
+    if mode in ("isolated", "witness_only"):
+        allowed = set(p for p in n["parents"] if p in nodes)
+        included_ids = [k for k in nodes if k in allowed]
+    elif mode == "minimal_anchor":
+        allowed = set(p for p in (a["root"], *n["parents"]) if p and p != target_id and p in nodes)
+        included_ids = [k for k in nodes if k in allowed]
+    else:
+        included_ids = up_all
+
+    budget_str = pm.get("token_budget") or "24k"
+    budget_tokens = parse_token_budget(budget_str)
+    head_hash = events[-1]["hash"]
+    mode_label = CONTEXT_MODE_LABELS.get(mode, mode)
+
+    lines = [
+        f"# ROLE CONTEXT BRIEF · {pm.get('role') or n['kind']} — {n['title']}",
+        "",
+        "## 1. Pinned Identity & Hash Chain",
+        f"- Project: `{project_id}` · Chain head: `{head_hash[:16]}` ({len(events)} events)",
+        f"- Target step: `{n['id']}` (v{n['version']}, {n['kind']}, status: `{n['status']}`)",
+        f"- Project anchor (rev {a['version']}, `{a['digest'][:12]}`): {a['statement']}",
+        *([f"- Target estimand / deliverable: {a['estimate']}"] if a["estimate"] else []),
+        *([f"- Anchor invariants to preserve: {a['boundaries']}"] if a["boundaries"] else []),
+        *([f"- Project completion test: {a['success']}"] if a["success"] else []),
+        *(["- **[ANCHOR / STAGE 1 DRIFT]:** Reconcile upstream question/anchor drift before final sign-off."] if (drift or a["review"]) else []),
+        "",
+        "## 2. Role Mandate & Output Contract",
+        f"- **Role:** {pm.get('role') or n['kind']}",
+        f"- **Mandate:** {pm.get('mandate') or n.get('notes') or ''}",
+        f"- **Deliverable:** {pm.get('deliverable') or n.get('scope') or n['title']}",
+        f"- **Context policy:** `{mode}` ({mode_label}) · Target budget: `{budget_str}` ({budget_tokens} tokens)",
+        "",
+        "## 3. Context Engineering Boundaries",
+        f"- **Read-only guardrails:** {pm.get('read_only') or 'Treat all upstream originals as immutable.'}",
+        f"- **Authorized write scope:** {pm.get('write_scope') or 'Text-only analysis / no file edits.'}",
+        f"- **Stop / compaction trigger:** {pm.get('stop_rule') or 'Stop on first invariant violation or 2nd debug cycle and save a Checkpoint.'}",
+        f"- **Decisive verification gate:** {pm.get('verify_gate') or 'Positive + negative control check.'}",
+        "",
+        f"## 4. Curated Upstream Context ({len(included_ids)} step{'' if len(included_ids) == 1 else 's'} allowed by `{mode}`)",
+    ]
+    if not included_ids:
+        lines.append("- Root step (no upstream dependencies).")
+    else:
+        for pid in included_ids:
+            pn = nodes[pid]
+            ppm = pn.get("promorph_view") or {}
+            owner_lbl = ppm.get("role") or pn.get("owner") or "—"
+            lines.append(f"- **{pn['title']}** (`{pn['id']}` · {pn['kind']} v{pn['version']} · `{pn['status']}` · owner: {owner_lbl})")
+            if pn["current"] != pn["id"]:
+                cur_n = nodes.get(pn["current"], {})
+                lines.append(f"  - **[STALE INPUT]:** Superseded by `{pn['current']}` (v{cur_n.get('version', '?')}) — revise step inputs before sign-off.")
+            elif pn["status"] in TRACED or pn.get("openEvidence"):
+                lines.append(f"  - **[UNVERIFIED UPSTREAM]:** Step is `{pn['status']}` or has open evidence — do not treat as settled.")
+            if mode == "witness_only":
+                if pn.get("filename"):
+                    lines.append(f"  - Primary file: `{pn['filename']}` (SHA-256: `{pn['sha256']}`)")
+                if ((pn.get("repro") or {}).get("copy") or {}).get("manifest"):
+                    cp = pn["repro"]["copy"]
+                    lines.append(f"  - Retained manifest ({len(cp['manifest'])} files, inventory `{cp['inventory'][:12]}`)")
+                if pn.get("scope"):
+                    lines.append(f"  - Scope: {pn['scope']}")
+            else:
+                if pn.get("scope"):
+                    lines.append(f"  - Deliverable/scope: {pn['scope']}")
+                if pn.get("notes") and mode != "isolated":
+                    lines.append(f"  - Summary: {pn['notes']}")
+                if pn.get("filename"):
+                    lines.append(f"  - Pinned file: `{pn['filename']}` (`{pn['sha256'][:16]}…`)")
+                if (pn.get("repro") or {}).get("label"):
+                    lines.append(f"  - Reproducibility: {pn['repro']['label']}")
+                cps = pn.get("checkpoints") or []
+                if cps and mode == "full_branch":
+                    last_cp = cps[-1]
+                    lines.append(f"  - Latest checkpoint (#{last_cp['seq']}): Done: {last_cp['done']} | Open: {last_cp['open']}")
+
+    lines.extend(
+        [
+            "",
+            "## 5. Return & Non-Overwrite Protocol",
+            "- Work strictly within your authorized write scope; never silently edit upstream read-only artifacts.",
+            "- Label verified facts separately from unverified assumptions or blockers.",
+            "- Return a concise artifact + exact verification evidence so it can be logged cleanly into the Stage 2 tree.",
+            "",
+        ]
+    )
+    text = "\n".join(lines)
+    tokens = max(1, (len(text) + 2) // 4)
+    return dict(
+        target=target_id,
+        context_mode=mode,
+        token_budget=budget_str,
+        budget_tokens=budget_tokens,
+        tokens=tokens,
+        over_budget=tokens > budget_tokens,
+        included_ids=included_ids,
+        text=text,
+        sha256=digest(text.encode("utf-8")),
+    )
+
+
+def analyze_context_hygiene(project_id, events, nodes, drift=False):
+    """Audit active tree for parallel write-scope collisions, isolation leaks, budget overruns, and drift."""
+    a = compute_anchor(events)
+    live_nodes = [n for n in nodes.values() if n["current"] == n["id"]]
+    depths = {}
+    for n in nodes.values():
+        depths[n["id"]] = (max((depths.get(p, 0) for p in n["parents"]), default=-1) + 1) if n["parents"] else 0
+
+    findings = []
+    total_tokens = 0
+    up_sets = {n["id"]: set(trace_upstream(nodes, n["id"])) for n in live_nodes}
+    write_paths = {}
+
+    if drift or a["review"]:
+        findings.append(
+            dict(
+                sev="warn",
+                id=a["root"],
+                title="Project anchor / Stage 1 drift requires reconciliation",
+                detail="Upstream Stage 1 study or root Question changed since the last pinned Anchor.",
+            )
+        )
+
+    for n in live_nodes:
+        pm = n.get("promorph_view") or {}
+        brief = compile_role_context_brief(project_id, events, nodes, n["id"], drift=drift)
+        total_tokens += brief["tokens"]
+        write_paths[n["id"]] = _extract_write_paths(pm.get("write_scope", ""))
+
+        if brief["over_budget"]:
+            findings.append(
+                dict(
+                    sev="warn",
+                    id=n["id"],
+                    title=f"Context budget overrun on “{n['title']}”",
+                    detail=f"Compiled brief (~{brief['tokens']} tok) exceeds declared budget {brief['token_budget']} ({brief['budget_tokens']} tok).",
+                )
+            )
+        if n["kind"] in ("Check", "Handoff") and pm.get("context_mode") == "full_branch":
+            findings.append(
+                dict(
+                    sev="warn",
+                    id=n["id"],
+                    title=f"Isolation leak on “{n['title']}”",
+                    detail=f"{n['kind']} step uses full_branch; switch to isolated clean-room to prevent confirmation bias.",
+                )
+            )
+        d = depths.get(n["id"], 0)
+        if d >= 3 and not n.get("checkpoints") and n["status"] != "Checked":
+            findings.append(
+                dict(
+                    sev="info",
+                    id=n["id"],
+                    title=f"Deep branch without checkpoint · “{n['title']}” (depth {d})",
+                    detail="Save a branch checkpoint so downstream roles can resume without carrying raw thread history.",
+                )
+            )
+        if n.get("oldInputs"):
+            findings.append(
+                dict(
+                    sev="bad",
+                    id=n["id"],
+                    title=f"Stale superseded inputs on “{n['title']}”",
+                    detail=f"{len(n['oldInputs'])} upstream input(s) were revised — revise this step onto current versions.",
+                )
+            )
+        elif n.get("blocked"):
+            findings.append(
+                dict(
+                    sev="bad",
+                    id=n["id"],
+                    title=f"Blocked upstream context on “{n['title']}”",
+                    detail=f"{len(n['blocked'])} upstream step(s) are in Review/Issue/Hold — pause before handing off.",
+                )
+            )
+
+    # All-pairs parallel write-scope overlap check across non-ancestral active steps
+    for i in range(len(live_nodes)):
+        na = live_nodes[i]
+        pa_list = write_paths[na["id"]]
+        if not pa_list:
+            continue
+        for j in range(i + 1, len(live_nodes)):
+            nb = live_nodes[j]
+            pb_list = write_paths[nb["id"]]
+            if not pb_list:
+                continue
+            if nb["id"] in up_sets[na["id"]] or na["id"] in up_sets[nb["id"]]:
+                continue
+            overlap = next((pa for pa in pa_list for pb in pb_list if _paths_overlap(pa, pb)), None)
+            if overlap:
+                findings.append(
+                    dict(
+                        sev="bad",
+                        id=na["id"],
+                        title=f"Parallel write-scope collision on “{overlap}”",
+                        detail=f"Concurrent steps “{na['title']}” and “{nb['title']}” overlap in authorized write scope.",
+                    )
+                )
+
+    return dict(
+        project=project_id,
+        active_count=len(live_nodes),
+        total_tokens=total_tokens,
+        stage1_drift=bool(drift),
+        anchor_review=bool(a["review"]),
+        findings=findings,
+    )
+
+
 def build_handoff_prompt(events, nodes, target_id, data):
     """Build a self-contained handoff prompt pinned to anchor, history head, and branch DAG."""
     a = compute_anchor(events)
@@ -1011,21 +1279,24 @@ class LifecycleStore:
             require(reply_to in nodes and nodes[reply_to].get("dispatch"), "Reply must target a reserved handoff.")
 
         ident = uid()
-        pm_in = data.get("promorph") if isinstance(data.get("promorph"), dict) else {}
+        pm_raw = data.get("promorph")
         pm_rec = None
-        pm_all_keys = ("role", "mandate", "deliverable", *PROMORPH_EXTRA_KEYS)
-        if any(clean(pm_in.get(k, ""), 1200).strip() for k in pm_all_keys):
-            pm_rec = {
-                "role": clean(pm_in.get("role", ""), 120).strip(),
-                "mandate": clean(pm_in.get("mandate", ""), 1200).strip(),
-                "deliverable": clean(pm_in.get("deliverable", ""), 1200).strip(),
-            }
-            for ek in PROMORPH_EXTRA_KEYS:
-                val = clean(pm_in.get(ek, ""), 1200).strip()
-                if ek == "context_mode" and val and val not in CONTEXT_MODES:
-                    val = ""
-                if val:
-                    pm_rec[ek] = val
+        if isinstance(pm_raw, dict):
+            pm_all_keys = ("role", "mandate", "deliverable", *PROMORPH_EXTRA_KEYS)
+            if any(clean(pm_raw.get(k, ""), 1200).strip() for k in pm_all_keys):
+                pm_rec = {
+                    "role": clean(pm_raw.get("role", ""), 120).strip(),
+                    "mandate": clean(pm_raw.get("mandate", ""), 1200).strip(),
+                    "deliverable": clean(pm_raw.get("deliverable", ""), 1200).strip(),
+                }
+                for ek in PROMORPH_EXTRA_KEYS:
+                    val = clean(pm_raw.get(ek, ""), 1200).strip()
+                    if ek == "context_mode" and val and val not in CONTEXT_MODES:
+                        val = ""
+                    if val:
+                        pm_rec[ek] = val
+        elif pm_raw is None and old:
+            pm_rec = prior.get("promorph")
         rec = dict(
             op="record",
             id=ident,
@@ -1313,28 +1584,14 @@ class LifecycleStore:
     def promorph_decompose(self, data):
         """Turn a complex problem (or an existing step) into an anthropomorphized PM hierarchy.
 
-        Subtask lines accept: Title | Role | Deliverable | Kind (only Title required).
+        Subtask lines accept: Title | Role | Deliverable | Kind | ContextMode | WriteScope | VerifyGate (only Title required).
+        Pre-validates every line and target parent atomically before writing any project or event.
         """
         raw_lines = [ln.strip() for ln in field(data, "subtasks", True, 20000).splitlines() if ln.strip()]
-        require(len(raw_lines) <= 24, "Decompose into at most 24 subtasks per pass.")
-        project_id = data.get("project") or ""
-        parent_id = data.get("parent") or ""
+        require(1 <= len(raw_lines) <= 24, "Decompose into between 1 and 24 subtasks per pass.")
+        project_id = clean(data.get("project", ""), 80).strip()
+        parent_id = clean(data.get("parent", ""), 80).strip()
 
-        if not project_id:
-            title = field(data, "problem", True, 220)
-            goal = field(data, "goal", False, 4000) or title
-            owner = field(data, "owner", False, 120) or "Program Lead"
-            proj = self.create_project(
-                dict(title=title, notes=goal, scope=field(data, "deliverable", False, 2000), owner=owner)
-            )
-            project_id = proj["project"]
-            parent_id = proj["anchor"]["root"]
-        else:
-            proj = self.get_project(project_id)
-            if not parent_id:
-                parent_id = proj["anchor"]["root"]
-
-        created_ids = []
         default_cycle = ("Source", "Decision", "Task", "Run", "Result", "Check")
         def_ctx_override = clean(data.get("default_context_mode", ""), 40).strip()
         if def_ctx_override not in CONTEXT_MODES:
@@ -1343,6 +1600,9 @@ class LifecycleStore:
         def_ro_override = clean(data.get("read_only", ""), 1200).strip()
         def_stop_override = clean(data.get("stop_rule", ""), 1200).strip()
         def_gate_override = clean(data.get("verify_gate", ""), 1200).strip()
+
+        # Pre-parse and validate all subtask lines atomically before touching disk
+        parsed_specs = []
         for idx, line in enumerate(raw_lines):
             parts = [p.strip() for p in line.split("|")]
             st_title = clean(parts[0], 220).strip()
@@ -1352,11 +1612,43 @@ class LifecycleStore:
             st_kind = parts[3] if len(parts) > 3 and parts[3] in KINDS[1:] else default_cycle[min(idx, len(default_cycle) - 1)]
             st_ctx = parts[4] if len(parts) > 4 and parts[4] in CONTEXT_MODES else def_ctx_override
             st_ws = clean(parts[5], 1200).strip() if len(parts) > 5 else ""
-            def_role, def_mandate = PROMORPH_ROLES.get(st_kind, ("Workstream Owner", "I own this deliverable."))
+            st_gate = clean(parts[6], 1200).strip() if len(parts) > 6 and parts[6].strip() else def_gate_override
+            parsed_specs.append((idx, st_title, st_role, st_deliv, st_kind, st_ctx, st_ws, st_gate))
+
+        if not project_id:
+            title = field(data, "problem", True, 220)
+            goal = field(data, "goal", False, 4000) or title
+            owner = field(data, "owner", False, 120) or "Program Lead"
+            deliv_root = field(data, "deliverable", False, 2000)
+            proj = self.create_project(dict(title=title, notes=goal, scope=deliv_root, owner=owner))
+            project_id = proj["project"]
+            parent_id = proj["anchor"]["root"]
+        else:
+            events = self._read_events(project_id)
+            nodes = replay(events)
+            if not parent_id:
+                parent_id = compute_anchor(events)["root"]
+            require(
+                parent_id in nodes and nodes[parent_id]["current"] == parent_id,
+                "Decompose only the latest current version of a step.",
+            )
+            require(
+                not nodes[parent_id].get("dispatch"),
+                "Cannot decompose an external handoff reservation into internal subtasks.",
+            )
+            proj = self.get_project(project_id)
+
+        created_ids = []
+        for idx, st_title, st_role, st_deliv, st_kind, st_ctx, st_ws, st_gate in parsed_specs:
+            def_role, _ = PROMORPH_ROLES.get(st_kind, ("Workstream Owner", "I own this deliverable."))
             role_final = st_role or def_role
             mandate = f"As {role_final}, I own “{st_title}” and deliver {st_deliv or 'a verified artifact'} before downstream work proceeds."
-            # Optional chaining: a final Check/Result node can depend on earlier sibling subtasks when chain_gate is True
-            chain_gate = bool(data.get("chain_gate")) and idx == len(raw_lines) - 1 and len(created_ids) >= 2 and st_kind in ("Result", "Check")
+            chain_gate = (
+                bool(data.get("chain_gate"))
+                and idx == len(parsed_specs) - 1
+                and len(created_ids) >= 2
+                and st_kind in ("Result", "Check")
+            )
             parents = list(created_ids) if chain_gate else [parent_id]
             pm_payload = dict(role=role_final, mandate=mandate, deliverable=st_deliv or st_title)
             if st_ctx:
@@ -1369,8 +1661,8 @@ class LifecycleStore:
                 pm_payload["write_scope"] = st_ws
             if def_stop_override:
                 pm_payload["stop_rule"] = def_stop_override
-            if def_gate_override:
-                pm_payload["verify_gate"] = def_gate_override
+            if st_gate:
+                pm_payload["verify_gate"] = st_gate
             proj = self.add_or_revise_step(
                 project_id,
                 dict(
@@ -1389,17 +1681,33 @@ class LifecycleStore:
         proj["promorph_created"] = created_ids
         return proj
 
-    def export_promorph_roster(self, project_id):
-        """Export an actionable PM roster & standup brief with roles, mandates, dependencies, and blockers."""
+    def get_context_brief(self, project_id, target_id=None):
         events = self._read_events(project_id)
-        nodes = replay(events, drift=self._stage1_drift(events))
+        drift = self._stage1_drift(events)
+        nodes = replay(events, drift=drift)
+        tid = target_id or list(nodes)[-1]
+        return compile_role_context_brief(project_id, events, nodes, tid, drift=drift)
+
+    def get_context_hygiene(self, project_id):
+        events = self._read_events(project_id)
+        drift = self._stage1_drift(events)
+        nodes = replay(events, drift=drift)
+        return analyze_context_hygiene(project_id, events, nodes, drift=drift)
+
+    def export_promorph_roster(self, project_id):
+        """Export an actionable PM roster & standup brief with roles, mandates, dependencies, and hygiene audit."""
+        events = self._read_events(project_id)
+        drift = self._stage1_drift(events)
+        nodes = replay(events, drift=drift)
         a = compute_anchor(events)
+        hygiene = analyze_context_hygiene(project_id, events, nodes, drift=drift)
         current_nodes = [n for n in nodes.values() if n["current"] == n["id"]]
         lines = [
             f"# ProMorph Context & Project Roster · {nodes[a['root']]['title']}",
             "",
             f"- Anchor: {a['statement']} (`{a['digest'][:12]}`)",
             f"- Chain head: `{events[-1]['hash'][:16]}` ({len(events)} events)",
+            f"- Context footprint: ~{hygiene['total_tokens']} est. brief tokens across {hygiene['active_count']} active roles · {len(hygiene['findings'])} hygiene alert(s)",
             "",
             "| Role | Context Mode | Budget | Deliverable | Status | Live PM Voice |",
             "| --- | --- | --- | --- | --- | --- |",
@@ -1407,8 +1715,14 @@ class LifecycleStore:
         for n in current_nodes:
             pm = n["promorph_view"]
             lines.append(
-                f"| **{pm['role']}** (`{n['kind']}`) | `{pm['context_mode']}` | `{pm['token_budget']}` | {n['title']} | `{n['status']}` | {pm['voice']} |"
+                f"| **{_md_cell(pm['role'])}** (`{_md_cell(n['kind'])}`) | `{_md_cell(pm['context_mode'])}` | `{_md_cell(pm['token_budget'])}` | {_md_cell(n['title'])} | `{_md_cell(n['status'])}` | {_md_cell(pm['voice'])} |"
             )
+        lines.extend(["", "## Context Hygiene Audit", ""])
+        if not hygiene["findings"]:
+            lines.append("- **CLEAN:** Zero parallel write-scope collisions, clean-room isolation held across checks, and all briefs within token budget.")
+        else:
+            for f in hygiene["findings"]:
+                lines.append(f"- **[{f['sev'].upper()}]** {f['title']} — {f['detail']}")
         lines.extend(["", "## Role Mandates & Context Engineering Contracts", ""])
         for n in current_nodes:
             pm = n["promorph_view"]
@@ -1424,7 +1738,7 @@ class LifecycleStore:
             lines.append(f"- **Depends on:** {deps}")
             lines.append(f"- **Current status:** {pm['voice']}")
             lines.append("")
-        return dict(markdown="\n".join(lines))
+        return dict(markdown="\n".join(lines), hygiene=hygiene)
 
     def restore_evidence_to_disk(self, project_id, target_id, dest_dir):
         """Desktop-only lossless restore of retained archive bytes into a fresh directory."""

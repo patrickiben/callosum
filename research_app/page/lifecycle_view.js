@@ -46,6 +46,7 @@ const LC_PLAYBOOKS = {
     budget: '24k',
     readOnly: 'Keep raw vault Markdown, BibTeX, and benchmark inputs strictly read-only.',
     stopRule: 'Stop on first failed negative control, missing hash, or Rule B leakage.',
+    verifyGate: 'Clean-sandbox .repro.json replay + 3/3 negative controls caught.',
     lines:
       'Freeze primary vaults & hashes | Data Steward | Immutable SHA-256 vault snapshot | Source | witness_only | manifests/vault_census.json\n' +
       'Fix estimand & null cutoff | Scope Architect | Pre-registered Rule B contract | Decision | minimal_anchor | specs/estimand_contract.md\n' +
@@ -59,6 +60,7 @@ const LC_PLAYBOOKS = {
     budget: '32k',
     readOnly: 'Upstream theorem statements, boundary data, and proof harness stay immutable.',
     stopRule: 'Stop immediately on pole cancellation failure, empty interval, or 2nd debug cycle.',
+    verifyGate: 'Exact rational / outward-rounded MPFR check across 100% of domain boxes.',
     lines:
       'Lock axioms & domain corners | Axiom Steward | Exact rational parameter box | Source | witness_only | certs/domain_spec.json\n' +
       'Verify pole cancellation algebra | Analytical Reformulator | Hand-checked smooth reformulation | Decision | minimal_anchor | notes/smooth_form.md\n' +
@@ -72,6 +74,7 @@ const LC_PLAYBOOKS = {
     budget: '24k',
     readOnly: 'Keep public API contract, test fixtures, and upstream data files immutable.',
     stopRule: 'Stop if diff exceeds declared write scope or introduces new compiler warnings.',
+    verifyGate: 'Zero-warning build + unit + cross-browser E2E test pass.',
     lines:
       'Map callers & invariants | Context Cartographer | Exact interface & caller inventory | Source | witness_only | docs/interface_map.md\n' +
       'Freeze module boundary spec | Interface Architect | Typed contract & failure modes | Decision | minimal_anchor | docs/module_spec.md\n' +
@@ -85,6 +88,7 @@ const LC_PLAYBOOKS = {
     budget: '16k',
     readOnly: 'Never delete historical event chain or unverified branch logs.',
     stopRule: 'Stop and surface conflict whenever branch outputs contradict the pinned anchor.',
+    verifyGate: 'Cold-start clean-context reconstruction matches pinned anchor.',
     lines:
       'Audit anchor vs live branches | Anchor Auditor | Explicit drift & conflict ledger | Decision | minimal_anchor | audit/drift_report.md\n' +
       'Compact verified branch state | State Compactor | Minimal high-signal recovery brief | Task | full_branch | audit/compacted_brief.md\n' +
@@ -206,7 +210,47 @@ function lcUpstream(map, id) {
   for (let i = arr.length - 1; i >= 0; i--) {
     if (seen.has(arr[i].id)) arr[i].parents.forEach((p) => seen.add(p));
   }
-  return seen;
+  // Return in forward topological order (root -> intermediate ancestors -> target) matching Python & Rust
+  const ordered = new Set();
+  for (const n of arr) {
+    if (seen.has(n.id)) ordered.add(n.id);
+  }
+  return ordered;
+}
+
+function parseTokenBudget(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 24000;
+  const mk = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*k$/);
+  if (mk) return Math.max(1, Math.round(parseFloat(mk[1]) * 1000));
+  const mn = s.match(/^([0-9]+)$/);
+  if (mn) return Math.max(1, parseInt(mn[1], 10));
+  return 24000;
+}
+
+function extractWritePaths(writeScope) {
+  const raw = String(writeScope || '').trim();
+  const low = raw.toLowerCase();
+  if (!raw || low.startsWith('read-only') || low.startsWith('text-only') || low.startsWith('text only') || low.startsWith('none')) {
+    return [];
+  }
+  const out = [];
+  for (const part of raw.split(/[,;\n]+/)) {
+    let tok = part.trim().replace(/^[`"']+|[`"']+$/g, '');
+    if (!tok || tok.includes(' ')) continue;
+    while (tok.startsWith('./')) tok = tok.slice(2);
+    tok = tok.replace(/\/+$/, '');
+    if (!tok) continue;
+    if (tok.includes('/') || /\.[a-z0-9]{1,10}$/i.test(tok)) {
+      const key = tok.toLowerCase();
+      if (!out.includes(key)) out.push(key);
+    }
+  }
+  return out;
+}
+
+function pathsOverlap(pa, pb) {
+  return pa === pb || pa.startsWith(pb + '/') || pb.startsWith(pa + '/');
 }
 
 function lcDownstream(map, id) {
@@ -259,38 +303,49 @@ function lcSearchMatches(nodes, query) {
   return hit;
 }
 
-// Compile a policy-filtered, hash-pinned, zero-bloat Context Engineering Brief for any step/role
+// Compile a policy-filtered, hash-pinned, zero-bloat Context Engineering Brief for any step/role (parity with Python & Rust)
 function buildRoleContextBrief(proj, nodeId) {
-  const map = lcNodeMap();
+  const nodesArr = proj?.nodes || [];
+  const map = new Map(nodesArr.map((nd) => [nd.id, nd]));
   const n = map.get(nodeId);
-  if (!n) return { text: '', tokens: 0, includedIds: [] };
+  if (!n) return { text: '', tokens: 0, budgetTokens: 24000, overBudget: false, includedIds: [] };
   const pm = n.promorph_view || {};
-  const mode = pm.context_mode || 'minimal_anchor';
+  const mode = LC_CTX_MAP[pm.context_mode] ? pm.context_mode : 'minimal_anchor';
   const anchor = proj.anchor || {};
   const upAll = [...lcUpstream(map, nodeId)].filter((k) => k !== nodeId);
-  const includedIds =
-    mode === 'isolated' || mode === 'witness_only'
-      ? n.parents.filter((p) => map.has(p))
-      : mode === 'minimal_anchor'
-        ? [...new Set([anchor.root, ...n.parents].filter((p) => p && p !== nodeId && map.has(p)))]
-        : upAll;
+  let includedIds;
+  if (mode === 'isolated' || mode === 'witness_only') {
+    const allowed = new Set((n.parents || []).filter((p) => map.has(p)));
+    includedIds = nodesArr.filter((nd) => allowed.has(nd.id)).map((nd) => nd.id);
+  } else if (mode === 'minimal_anchor') {
+    const allowed = new Set([anchor.root, ...(n.parents || [])].filter((p) => p && p !== nodeId && map.has(p)));
+    includedIds = nodesArr.filter((nd) => allowed.has(nd.id)).map((nd) => nd.id);
+  } else {
+    includedIds = upAll;
+  }
+
+  const budgetStr = pm.token_budget || '24k';
+  const budgetTokens = parseTokenBudget(budgetStr);
+  const evCount = proj.events?.length || proj.chain?.events || proj.total || 0;
+  const hasDrift = Boolean(proj.stage1_drift || anchor.review);
 
   const lines = [
     `# ROLE CONTEXT BRIEF · ${pm.role || n.kind} — ${n.title}`,
     '',
     '## 1. Pinned Identity & Hash Chain',
-    `- Project: \`${proj.project}\` · Chain head: \`${(proj.head || '').slice(0, 16)}\` (${proj.chain?.events || proj.total || 0} events)`,
+    `- Project: \`${proj.project}\` · Chain head: \`${(proj.head || '').slice(0, 16)}\` (${evCount} events)`,
     `- Target step: \`${n.id}\` (v${n.version}, ${n.kind}, status: \`${n.status}\`)`,
-    `- Project anchor (rev ${anchor.version ?? 0}, \`${(anchor.digest || '').slice(0, 12)}\`): ${anchor.statement || proj.nodes[0]?.title || ''}`,
+    `- Project anchor (rev ${anchor.version ?? 0}, \`${(anchor.digest || '').slice(0, 12)}\`): ${anchor.statement || nodesArr[0]?.title || ''}`,
     ...(anchor.estimate ? [`- Target estimand / deliverable: ${anchor.estimate}`] : []),
     ...(anchor.boundaries ? [`- Anchor invariants to preserve: ${anchor.boundaries}`] : []),
     ...(anchor.success ? [`- Project completion test: ${anchor.success}`] : []),
+    ...(hasDrift ? ['- **[ANCHOR / STAGE 1 DRIFT]:** Reconcile upstream question/anchor drift before final sign-off.'] : []),
     '',
     '## 2. Role Mandate & Output Contract',
     `- **Role:** ${pm.role || n.kind}`,
     `- **Mandate:** ${pm.mandate || n.notes || ''}`,
     `- **Deliverable:** ${pm.deliverable || n.scope || n.title}`,
-    `- **Context policy:** \`${mode}\` (${LC_CTX_MAP[mode]?.label || mode}) · Target budget: \`${pm.token_budget || '24k'}\``,
+    `- **Context policy:** \`${mode}\` (${LC_CTX_MAP[mode]?.label || mode}) · Target budget: \`${budgetStr}\` (${budgetTokens} tokens)`,
     '',
     '## 3. Context Engineering Boundaries',
     `- **Read-only guardrails:** ${pm.read_only || 'Treat all upstream originals as immutable.'}`,
@@ -308,6 +363,12 @@ function buildRoleContextBrief(proj, nodeId) {
       const pn = map.get(pid);
       const ppm = pn.promorph_view || {};
       lines.push(`- **${pn.title}** (\`${pn.id}\` · ${pn.kind} v${pn.version} · \`${pn.status}\` · owner: ${ppm.role || pn.owner || '—'})`);
+      if (pn.current !== pn.id) {
+        const curN = map.get(pn.current);
+        lines.push(`  - **[STALE INPUT]:** Superseded by \`${pn.current}\` (v${curN?.version ?? '?'}) — revise step inputs before sign-off.`);
+      } else if (['Issue', 'Review', 'New decision', 'Pending'].includes(pn.status) || pn.openEvidence?.length) {
+        lines.push(`  - **[UNVERIFIED UPSTREAM]:** Step is \`${pn.status}\` or has open evidence — do not treat as settled.`);
+      }
       if (mode === 'witness_only') {
         if (pn.filename) lines.push(`  - Primary file: \`${pn.filename}\` (SHA-256: \`${pn.sha256}\`)`);
         if (pn.repro?.copy?.manifest?.length) {
@@ -337,51 +398,70 @@ function buildRoleContextBrief(proj, nodeId) {
   );
 
   const text = lines.join('\n');
-  const tokens = Math.max(1, Math.round(text.length / 4));
-  return { text, tokens, includedIds };
+  const tokens = Math.max(1, Math.floor(([...text].length + 2) / 4));
+  return { text, tokens, budgetTokens, overBudget: tokens > budgetTokens, includedIds };
 }
 
-// Automated Context Hygiene Analyzer across the active tree
+// Automated Context Hygiene Analyzer across the active tree (parity with Python & Rust)
 function analyzeContextHygiene(proj) {
-  const nodes = (proj.nodes || []).filter((n) => n.current === n.id);
-  const depths = lcNodeDepths(proj.nodes || []);
+  const allNodes = proj?.nodes || [];
+  const nodes = allNodes.filter((n) => n.current === n.id);
+  const depths = lcNodeDepths(allNodes);
+  const map = new Map(allNodes.map((nd) => [nd.id, nd]));
   const findings = [];
   let totalTokens = 0;
 
-  // 1. Check parallel write-scope overlap among non-ancestor active steps
-  const map = lcNodeMap();
-  const pathOwners = new Map();
+  if (proj?.stage1_drift || proj?.anchor?.review) {
+    findings.push({
+      sev: 'warn',
+      id: proj.anchor?.root || nodes[0]?.id || '',
+      title: 'Project anchor / Stage 1 drift requires reconciliation',
+      detail: 'Upstream Stage 1 study or root Question changed since the last pinned Anchor.',
+    });
+  }
+
+  const upSets = new Map();
+  const writePaths = new Map();
   for (const n of nodes) {
     const pm = n.promorph_view || {};
-    totalTokens += buildRoleContextBrief(proj, n.id).tokens;
-    const ws = (pm.write_scope || '').trim();
-    const looksLikePath = ws && /[/.]/.test(ws) && !/^read-only/i.test(ws);
-    if (looksLikePath) {
-      const key = ws.toLowerCase();
-      if (!pathOwners.has(key)) pathOwners.set(key, []);
-      pathOwners.get(key).push(n);
+    const brief = buildRoleContextBrief(proj, n.id);
+    totalTokens += brief.tokens;
+    upSets.set(n.id, lcUpstream(map, n.id));
+    writePaths.set(n.id, extractWritePaths(pm.write_scope || ''));
+
+    if (brief.overBudget) {
+      findings.push({
+        sev: 'warn',
+        id: n.id,
+        title: `Context budget overrun on “${n.title}”`,
+        detail: `Compiled brief (~${brief.tokens} tok) exceeds declared budget ${pm.token_budget || '24k'} (${brief.budgetTokens} tok).`,
+      });
     }
-    // 2. Clean-room isolation check for Check / Handoff steps
     if ((n.kind === 'Check' || n.kind === 'Handoff') && pm.context_mode === 'full_branch') {
       findings.push({
         sev: 'warn',
         id: n.id,
         title: `Isolation leak on “${n.title}”`,
-        detail: `${n.kind} step is set to full_branch; switch to isolated clean-room to prevent confirmation bias.`,
+        detail: `${n.kind} step uses full_branch; switch to isolated clean-room to prevent confirmation bias.`,
       });
     }
-    // 3. Deep branch compaction check
     const d = depths.get(n.id) || 0;
     if (d >= 3 && !(n.checkpoints || []).length && n.status !== 'Checked') {
       findings.push({
         sev: 'info',
         id: n.id,
         title: `Deep branch without checkpoint · “${n.title}” (depth ${d})`,
-        detail: 'Save a branch checkpoint so downstream agents can resume cleanly without dragging raw thread history.',
+        detail: 'Save a branch checkpoint so downstream roles can resume without carrying raw thread history.',
       });
     }
-    // 4. Blocked or unverified upstream input feeding active work
-    if (n.blocked?.length && n.status !== 'Replaced') {
+    if (n.oldInputs?.length) {
+      findings.push({
+        sev: 'bad',
+        id: n.id,
+        title: `Stale superseded inputs on “${n.title}”`,
+        detail: `${n.oldInputs.length} upstream input(s) were revised — revise this step onto current versions.`,
+      });
+    } else if (n.blocked?.length) {
       findings.push({
         sev: 'bad',
         id: n.id,
@@ -390,20 +470,32 @@ function analyzeContextHygiene(proj) {
       });
     }
   }
-  for (const [pathKey, list] of pathOwners.entries()) {
-    if (list.length < 2) continue;
-    // Flag only if two owners are NOT in direct ancestor-descendant relation (parallel collision!)
-    const a = list[0],
-      b = list[1];
-    const upA = lcUpstream(map, a.id),
-      upB = lcUpstream(map, b.id);
-    if (!upA.has(b.id) && !upB.has(a.id)) {
-      findings.push({
-        sev: 'bad',
-        id: a.id,
-        title: `Parallel write-scope collision on “${pathKey}”`,
-        detail: `Both “${a.title}” and “${b.title}” target the same path concurrently; isolate write scopes.`,
-      });
+
+  // All-pairs parallel write-scope overlap check across non-ancestral active steps
+  for (let i = 0; i < nodes.length; i++) {
+    const na = nodes[i];
+    const paList = writePaths.get(na.id) || [];
+    if (!paList.length) continue;
+    for (let j = i + 1; j < nodes.length; j++) {
+      const nb = nodes[j];
+      const pbList = writePaths.get(nb.id) || [];
+      if (!pbList.length) continue;
+      if (upSets.get(na.id)?.has(nb.id) || upSets.get(nb.id)?.has(na.id)) continue;
+      let overlap = '';
+      for (const pa of paList) {
+        if (pbList.some((pb) => pathsOverlap(pa, pb))) {
+          overlap = pa;
+          break;
+        }
+      }
+      if (overlap) {
+        findings.push({
+          sev: 'bad',
+          id: na.id,
+          title: `Parallel write-scope collision on “${overlap}”`,
+          detail: `Concurrent steps “${na.title}” and “${nb.title}” overlap in authorized write scope.`,
+        });
+      }
     }
   }
   return { findings, totalTokens, activeCount: nodes.length };
@@ -458,15 +550,21 @@ function lifecycleView() {
 
 // Render the REAL bottom-up Tree of Life Cycle SVG sitting directly ON the luminous willow canopy
 function renderLifecycleDag(proj, selId, matchSet) {
-  const nodes = proj.nodes || [];
+  const allNodes = proj.nodes || [];
+  const referencedByLive = new Set(
+    allNodes.filter((x) => x.current === x.id).flatMap((x) => x.parents || []),
+  );
+  const nodes = allNodes.filter(
+    (n) => lcAllVersions || n.current === n.id || n.id === selId || referencedByLive.has(n.id),
+  );
   const map = lcNodeMap();
-  const depth = lcNodeDepths(nodes);
+  const depth = lcNodeDepths(allNodes);
   const byLayer = new Map();
-  for (const n of nodes) {
-    const d = depth.get(n.id);
+  nodes.forEach((n, orderIdx) => {
+    const d = depth.get(n.id) || 0;
     if (!byLayer.has(d)) byLayer.set(d, []);
-    byLayer.get(d).push(n);
-  }
+    byLayer.get(d).push({ n, orderIdx });
+  });
   const NW = 248,
     NH = 64,
     GX = 34,
@@ -476,15 +574,24 @@ function renderLifecycleDag(proj, selId, matchSet) {
   const totalW = Math.max(820, maxCols * (NW + GX) + 120);
   const totalH = Math.max(540, layers.length * (NH + GY) + 110);
 
-  // TRUE BOTTOM-UP TREE LAYOUT: depth 0 (Question root) sits at the willow trunk base; deeper branches grow UPWARD into the canopy!
+  // TRUE BOTTOM-UP TREE LAYOUT with barycentric parent-X ordering to minimize wire crossings
   const pos = new Map();
   const bottomY = totalH - 94;
   const topY = 58;
   const layerSpan = layers.length > 1 ? (bottomY - topY) / (layers.length - 1) : 0;
   for (let li = 0; li < layers.length; li++) {
     const d = layers[li];
-    const arr = byLayer.get(d);
-    // Fan branches gracefully outward across the willow boughs
+    const items = byLayer.get(d);
+    if (li > 0 && items.length > 1) {
+      items.sort((a, b) => {
+        const pxA = a.n.parents.map((p) => pos.get(p)?.cx).filter((x) => x != null);
+        const pxB = b.n.parents.map((p) => pos.get(p)?.cx).filter((x) => x != null);
+        const meanA = pxA.length ? pxA.reduce((s, x) => s + x, 0) / pxA.length : totalW / 2;
+        const meanB = pxB.length ? pxB.reduce((s, x) => s + x, 0) / pxB.length : totalW / 2;
+        return Math.abs(meanA - meanB) > 0.5 ? meanA - meanB : a.orderIdx - b.orderIdx;
+      });
+    }
+    const arr = items.map((it) => it.n);
     const spread = arr.length === 1 ? 0 : Math.min((totalW - NW - 72) / (arr.length - 1), Math.max(NW + GX, totalW * 0.34));
     const y = Math.round(bottomY - li * layerSpan);
     arr.forEach((n, idx) => {
@@ -698,7 +805,7 @@ function renderLifecycleOutline(proj, selId, matchSet) {
             .map((n) => {
               const pm = n.promorph_view || {};
               const parentsTxt = n.parents.map((p) => map.get(p)?.title || p).join(', ') || 'Root';
-              return `<tr class="${n.id === selId ? 'lc-row-sel' : ''}" data-act="lcSelect" data-id="${esc(n.id)}" style="cursor:pointer">
+              return `<tr class="${n.id === selId ? 'lc-row-sel' : ''}" data-act="lcSelect" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.title + ' ' + n.status)}" style="cursor:pointer">
                 <td><strong>${esc(n.title)}</strong> <span class="mono smalltxt">v${n.version}</span></td>
                 <td>${esc(n.kind)}</td>
                 <td>${esc(pm.role || '—')}</td>
@@ -813,7 +920,10 @@ function renderLifecycleWorkspace() {
           <div class="lc-tool-right">
             ${
               lcMode === 'tree'
-                ? ib(lcDaylight ? 'Night willow view' : 'High-contrast daylight view', 'lcToggleDaylight', lcDaylight ? 'moon' : 'sun') +
+                ? ((proj.nodes || []).some((x) => x.current !== x.id)
+                    ? btn(lcAllVersions ? 'All versions' : 'Current only', 'lcToggleVersions', 'layers', 'plain small')
+                    : '') +
+                  ib(lcDaylight ? 'Night willow view' : 'High-contrast daylight view', 'lcToggleDaylight', lcDaylight ? 'moon' : 'sun') +
                   ib('Zoom out', 'lcZoom', 'minus', 'out') +
                   ib('Reset zoom', 'lcZoom', 'focus', 'reset') +
                   ib('Zoom in', 'lcZoom', 'plus', 'in')
@@ -1005,7 +1115,8 @@ function openStepModal(replacesId = '', replyToId = '') {
   const prior = replacesId ? map.get(replacesId) : null;
   const curNodes = proj.nodes.filter((x) => x.current === x.id && (!prior || x.family !== prior.family));
   const defaultParents = prior ? prior.parents : replyToId ? [replyToId] : [lcSelectedId];
-  const pmPrior = prior?.promorph || prior?.promorph_view || {};
+  const pmPrior = prior?.promorph || {};
+  const pmHint = prior?.promorph_view || {};
   show(
     prior ? `Revise · ${prior.title}` : replyToId ? 'Log Handoff Return' : 'Add Step or Merge',
     `<form>
@@ -1038,21 +1149,21 @@ function openStepModal(replacesId = '', replyToId = '') {
       <details open>
         <summary>ProMorph role &amp; context engineering contract</summary>
         <div class="two">
-          <label>Role title<input id="lcPmRole" maxlength="120" value="${esc(pmPrior.role || '')}" placeholder="e.g. Boundary Analyst"></label>
-          <label>Deliverable<input id="lcPmDeliv" maxlength="400" value="${esc(pmPrior.deliverable || '')}" placeholder="Concrete definition of done"></label>
+          <label>Role title<input id="lcPmRole" maxlength="120" value="${esc(pmPrior.role || '')}" placeholder="${esc(pmHint.role || 'e.g. Boundary Analyst')}"></label>
+          <label>Deliverable<input id="lcPmDeliv" maxlength="400" value="${esc(pmPrior.deliverable || '')}" placeholder="${esc(pmHint.deliverable || 'Concrete definition of done')}"></label>
         </div>
-        <label>First-person mandate<input id="lcPmMandate" maxlength="400" value="${esc(pmPrior.mandate || '')}" placeholder="I own verifying X before Y proceeds."></label>
+        <label>First-person mandate<input id="lcPmMandate" maxlength="400" value="${esc(pmPrior.mandate || '')}" placeholder="${esc(pmHint.mandate || 'I own verifying X before Y proceeds.')}"></label>
         <div class="two">
           <label>Context window policy<select id="lcPmCtx">${options([['', 'Kind default'], ...LC_CTX_MODES.map(([k, l]) => [k, l])], pmPrior.context_mode || '')}</select></label>
           <label>Token budget<select id="lcPmBudget">${options([['', 'Kind default'], ...LC_BUDGETS.map((b) => [b, b])], pmPrior.token_budget || '')}</select></label>
         </div>
         <div class="two">
-          <label>Read-only guardrails<input id="lcPmRO" maxlength="400" value="${esc(pmPrior.read_only || '')}" placeholder="Files/invariants that stay untouched"></label>
-          <label>Authorized write scope<input id="lcPmWS" maxlength="400" value="${esc(pmPrior.write_scope || '')}" placeholder="relative/output/path or Read-only"></label>
+          <label>Read-only guardrails<input id="lcPmRO" maxlength="400" value="${esc(pmPrior.read_only || '')}" placeholder="${esc(pmHint.read_only || 'Files/invariants that stay untouched')}"></label>
+          <label>Authorized write scope<input id="lcPmWS" maxlength="400" value="${esc(pmPrior.write_scope || '')}" placeholder="${esc(pmHint.write_scope || 'relative/output/path or Read-only')}"></label>
         </div>
         <div class="two">
-          <label>Stop / compaction rule<input id="lcPmStop" maxlength="400" value="${esc(pmPrior.stop_rule || '')}" placeholder="When to halt & checkpoint"></label>
-          <label>Verification gate<input id="lcPmGate" maxlength="400" value="${esc(pmPrior.verify_gate || '')}" placeholder="Decisive test proving done"></label>
+          <label>Stop / compaction rule<input id="lcPmStop" maxlength="400" value="${esc(pmPrior.stop_rule || '')}" placeholder="${esc(pmHint.stop_rule || 'When to halt & checkpoint')}"></label>
+          <label>Verification gate<input id="lcPmGate" maxlength="400" value="${esc(pmPrior.verify_gate || '')}" placeholder="${esc(pmHint.verify_gate || 'Decisive test proving done')}"></label>
         </div>
       </details>
       <input type="hidden" id="lcReplaces" value="${esc(replacesId)}">
@@ -1188,25 +1299,42 @@ Object.assign(actions, {
   lcCloneExample: async () => {
     const src = activeProject;
     if (!src) return;
-    const subLines = (src.nodes || [])
-      .slice(1)
-      .map((x) => {
-        const pm = x.promorph_view || {};
-        return `${x.title} | ${pm.role || x.owner || ''} | ${x.scope || x.title} | ${x.kind} | ${pm.context_mode || ''} | ${pm.write_scope || ''}`;
-      })
-      .join('\n');
-    activeProject = await waiting('Creating editable practice copy…', () =>
-      api('lc-promorph', {
-        problem: (src.nodes[0]?.title || 'Practice tree').replace(/\s*\(fictional\)\s*/i, '') + ' (copy)',
-        goal: src.anchor?.statement || src.nodes[0]?.notes || '',
-        subtasks: subLines,
-        chain_gate: true,
-      }),
-    );
+    activeProject = await waiting('Creating editable practice copy…', async () => {
+      const live = (src.nodes || []).filter((x) => x.current === x.id && !x.dispatch);
+      const root = live.find((x) => x.id === src.anchor?.root) || live[0];
+      let nextProj = await api('lc-create', {
+        title: (root?.title || 'Practice tree').replace(/\s*\(fictional\)\s*/i, '') + ' (copy)',
+        notes: src.anchor?.statement || root?.notes || root?.title || 'Practice tree',
+        scope: root?.scope || src.anchor?.estimate || '',
+        owner: root?.owner || 'Researcher',
+      });
+      const idMap = new Map([[root?.id, nextProj.anchor.root]]);
+      for (const x of live) {
+        if (!x || x.id === root?.id) continue;
+        const mappedParents = (x.parents || []).map((p) => idMap.get(p)).filter(Boolean);
+        nextProj = await api('lc-record', {
+          project: nextProj.project,
+          kind: x.kind,
+          title: x.title,
+          notes: x.notes || '',
+          owner: x.owner || '',
+          model: x.model || '',
+          scope: x.scope || '',
+          settings: x.settings || '',
+          location: x.location || '',
+          state: x.state || 'Recorded',
+          exception: x.exception || 'Cloned practice step',
+          ...(x.promorph ? { promorph: x.promorph } : {}),
+          parents: mappedParents.length ? mappedParents : [nextProj.anchor.root],
+        });
+        idMap.set(x.id, nextProj.nodes.at(-1)?.id);
+      }
+      return nextProj;
+    });
     lcSelectedId = activeProject.nodes.at(-1)?.id || '';
     await sync();
     renderLifecycleWorkspace();
-    say('Created editable practice copy.');
+    say('Created editable practice copy with exact DAG topology.');
   },
   lcSetMode: (mode) => {
     lcMode = mode || 'tree';
@@ -1281,13 +1409,12 @@ Object.assign(actions, {
     if (!n) return;
     const pm = n.promorph_view || {};
     const brief = buildRoleContextBrief(activeProject, targetId);
-    const budgetK = parseInt(pm.token_budget || '24', 10) || 24;
-    const pct = Math.min(100, Math.round((brief.tokens / (budgetK * 1000)) * 100));
+    const pct = Math.max(1, Math.round((brief.tokens / brief.budgetTokens) * 100));
     show(
       `Context Brief · ${pm.role || n.kind}`,
       `<div class="between" style="margin-bottom:10px">
         <span class="ctx-pill mode-${esc(pm.context_mode || 'minimal_anchor')}">${esc(LC_CTX_MAP[pm.context_mode]?.label || pm.context_mode)}</span>
-        <span class="smalltxt mono">~${brief.tokens.toLocaleString()} tokens (${pct}% of ${esc(pm.token_budget || '24k')} budget · ${brief.includedIds.length} pruned upstream inputs)</span>
+        <span class="smalltxt mono ${brief.overBudget ? 'delta-neg' : ''}">~${brief.tokens.toLocaleString()} tokens (${pct}% of ${esc(pm.token_budget || '24k')} budget${brief.overBudget ? ' · OVER BUDGET' : ''} · ${brief.includedIds.length} pruned upstream inputs)</span>
       </div>
       <p class="smalltxt">${esc(LC_CTX_MAP[pm.context_mode]?.desc || '')}</p>
       <pre style="max-height:52vh">${esc(brief.text)}</pre>
@@ -1387,7 +1514,8 @@ Object.assign(actions, {
           <label>Shared read-only guardrail<input id="pmReadOnly" maxlength="400" placeholder="e.g. Keep raw upstream data immutable"></label>
           <label>Global stop / compaction rule<input id="pmStopRule" maxlength="400" placeholder="e.g. Stop on 1st failed control or 2nd debug cycle"></label>
         </div>
-        <label>Subtasks — one per line (<code>Title | Role | Deliverable | Kind | ContextMode | WriteScope</code>; only Title required) *
+        <label>Default verification gate<input id="pmVerifyGate" maxlength="400" placeholder="e.g. Positive + negative control pass before downstream handoff"></label>
+        <label>Subtasks — one per line (<code>Title | Role | Deliverable | Kind | ContextMode | WriteScope | VerifyGate</code>; only Title required) *
           <textarea id="pmLines" rows="6" class="mono" required placeholder="Audit raw inputs | Data Steward | Verified SHA-256 dataset | Source | witness_only | manifests/census.json&#10;Lock mathematical contract | Scope Architect | Written boundary lemma | Decision | minimal_anchor | specs/contract.md&#10;Run deterministic solver | Execution Engineer | Reproducible output JSON | Run | isolated | outputs/run.json&#10;Adversarial sign-off | Red-Team Reviewer | Independent verification pass | Check | isolated | Read-only audit"></textarea>
         </label>
         <label class="togglechk"><input type="checkbox" id="pmGate" checked><span>Wire final Check/Result owner to depend on all preceding sibling subtasks (clean-room merge gate)</span></label>
@@ -1406,6 +1534,7 @@ Object.assign(actions, {
     if ($('#pmBudget')) $('#pmBudget').value = pb.budget;
     if ($('#pmReadOnly')) $('#pmReadOnly').value = pb.readOnly;
     if ($('#pmStopRule')) $('#pmStopRule').value = pb.stopRule;
+    if ($('#pmVerifyGate')) $('#pmVerifyGate').value = pb.verifyGate || '';
     if ($('#pmLines')) $('#pmLines').value = pb.lines;
   },
   lcRunProMorph: async (parentId = '') => {
@@ -1417,6 +1546,7 @@ Object.assign(actions, {
       token_budget: $('#pmBudget')?.value || '',
       read_only: $('#pmReadOnly')?.value || '',
       stop_rule: $('#pmStopRule')?.value || '',
+      verify_gate: $('#pmVerifyGate')?.value || '',
     };
     if (isSub) {
       payload.project = activeProject.project;

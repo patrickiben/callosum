@@ -513,6 +513,15 @@ impl DesktopStudio {
                 data["project"].as_str().unwrap_or(""),
                 &|qid| self.stage1_lookup(qid),
             ),
+            "lc-context-brief" => self.lifecycle.get_context_brief(
+                data["project"].as_str().unwrap_or(""),
+                data.get("target").and_then(Value::as_str),
+                &|qid| self.stage1_lookup(qid),
+            ),
+            "lc-hygiene" => self.lifecycle.get_context_hygiene(
+                data["project"].as_str().unwrap_or(""),
+                &|qid| self.stage1_lookup(qid),
+            ),
             "lc-export" => self.lifecycle.export_bundle(
                 data["project"].as_str().unwrap_or(""),
                 data.get("kind").and_then(Value::as_str).unwrap_or("log"),

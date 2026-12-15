@@ -334,3 +334,150 @@ fn test_workspace_backup_restore_tamper_and_browser_root_remapping() {
     let _ = fs::remove_dir_all(&ws1);
     let _ = fs::remove_dir_all(&ws2);
 }
+
+#[test]
+fn test_lifecycle_promorph_context_engineering_cross_language_parity() {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let td = temp_dir("lc-ctx-parity");
+
+    let py_script = r#"
+import base64, json, pathlib, sys
+repo = pathlib.Path(sys.argv[1])
+out_dir = pathlib.Path(sys.argv[2])
+ws = out_dir / "py_ws"
+sys.path.insert(0, str(repo / "toolkit_app"))
+sys.path.insert(0, str(repo / "crossfield"))
+sys.path.insert(0, str(repo / "research_app"))
+from research_studio import ResearchStudio
+
+st = ResearchStudio(ws)
+pm = st.action("lc-promorph", {
+    "problem": "Spectral | Bridge Verification",
+    "goal": "Certified cross-vault bound",
+    "token_budget": "150",
+    "read_only": "Keep raw vaults read-only.",
+    "stop_rule": "Stop on 1st failed control.",
+    "verify_gate": "Default positive+negative gate.",
+    "subtasks": (
+        "Freeze raw corpus | Data Steward | Census | Source | witness_only | ./artifacts/corpus/\n"
+        "Solver branch A | Runner A | Log A | Run | isolated | artifacts/corpus/run_a.json | Exact hash A\n"
+        "Solver branch B | Runner B | Log B | Run | minimal_anchor | artifacts/corpus/run_a.json | Exact hash B\n"
+        "Synthesis & audit | Lead Reviewer | Verdict | Check | full_branch | Read-only verdict"
+    ),
+    "chain_gate": True,
+}, None)
+pid = pm["project"]
+c_ids = pm["promorph_created"]
+
+# Retain witness file on Source step and save a checkpoint on root
+st.action("lc-repro", {
+    "project": pid, "target": c_ids[0], "phase": "plan", "reviewer": "Pat",
+    "claim": "Corpus intact", "contract": "sha match", "design": "1 file", "recipe": "sha256",
+    "census": "corpus.txt | corpus",
+}, None)
+st.action("lc-repro", {
+    "project": pid, "target": c_ids[0], "phase": "capture", "reviewer": "Pat",
+    "authorized": True,
+    "files": [{"path": "corpus.txt", "content": base64.b64encode(b"alpha beta\n").decode()}],
+}, None)
+st.action("lc-checkpoint", {
+    "project": pid, "target": pm["anchor"]["root"], "reviewer": "Pat",
+    "done": "Scope locked", "open": "Run controls", "next": "Audit branch B",
+}, None)
+
+# Revise Runner A without passing promorph -> must inherit Runner A contract & leave check gate with stale input!
+proj = st.action("lc-record", {
+    "project": pid, "replaces": c_ids[1], "parents": [pm["anchor"]["root"]],
+    "title": "Solver branch A | v2", "notes": "Updated tolerance", "reason": "Refined",
+}, None)
+
+briefs = {}
+for n in proj["nodes"]:
+    nid = n["id"]
+    briefs[nid] = st.action("lc-context-brief", {"project": pid, "target": nid}, None)
+hyg = st.action("lc-hygiene", {"project": pid}, None)
+roster = st.action("lc-promorph-roster", {"project": pid}, None)
+
+(out_dir / "py_ref.json").write_text(json.dumps({
+    "pid": pid,
+    "proj": proj,
+    "briefs": briefs,
+    "hygiene": hyg,
+    "roster": roster,
+}), encoding="utf-8")
+"#;
+
+    let py_out = Command::new("python3")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .args([
+            "-IB",
+            "-c",
+            py_script,
+            repo_root.to_str().unwrap(),
+            td.to_str().unwrap(),
+        ])
+        .output()
+        .expect("run python lc parity generator");
+    assert!(
+        py_out.status.success(),
+        "Python lc parity script failed:\n{}",
+        String::from_utf8_lossy(&py_out.stderr)
+    );
+
+    let py_ref: Value = serde_json::from_str(&fs::read_to_string(td.join("py_ref.json")).unwrap()).unwrap();
+    let pid = py_ref["pid"].as_str().unwrap();
+
+    // Open the exact same workspace in Rust DesktopStudio and verify 100% bit-exact parity!
+    let studio = DesktopStudio::open(&td.join("py_ws")).unwrap();
+    let rust_proj = studio.dispatch("lc-get", &json!({"project": pid})).unwrap();
+    assert_eq!(rust_proj["head"], py_ref["proj"]["head"]);
+    assert_eq!(rust_proj["anchor"]["digest"], py_ref["proj"]["anchor"]["digest"]);
+    assert_eq!(rust_proj["nodes"], py_ref["proj"]["nodes"]);
+
+    for n in rust_proj["nodes"].as_array().unwrap() {
+        let nid = n["id"].as_str().unwrap();
+        let rb = studio
+            .dispatch("lc-context-brief", &json!({"project": pid, "target": nid}))
+            .unwrap();
+        assert_eq!(
+            rb, py_ref["briefs"][nid],
+            "Context Brief mismatch between Rust and Python on node {}",
+            nid
+        );
+    }
+
+    let rust_hyg = studio
+        .dispatch("lc-hygiene", &json!({"project": pid}))
+        .unwrap();
+    assert_eq!(rust_hyg, py_ref["hygiene"], "Context Hygiene mismatch between Rust and Python");
+
+    let rust_roster = studio
+        .dispatch("lc-promorph-roster", &json!({"project": pid}))
+        .unwrap();
+    assert_eq!(
+        rust_roster["markdown"], py_ref["roster"]["markdown"],
+        "ProMorph Roster Markdown mismatch between Rust and Python"
+    );
+
+    // Also verify Rust atomic rollback on malformed multi-line ProMorph input
+    let before_len = rust_proj["events"].as_array().unwrap().len();
+    let bad = studio.dispatch(
+        "lc-promorph",
+        &json!({
+            "project": pid,
+            "subtasks": "Valid step 1 | Role | Out | Task\n   | Empty title on line 2 | Out | Run"
+        }),
+    );
+    assert!(bad.is_err(), "Rust must reject malformed line 2 in lc-promorph");
+    let after_proj = studio.dispatch("lc-get", &json!({"project": pid})).unwrap();
+    assert_eq!(
+        after_proj["events"].as_array().unwrap().len(),
+        before_len,
+        "Failed lc-promorph in Rust must not append partial subtask events"
+    );
+
+    let _ = fs::remove_dir_all(&td);
+}

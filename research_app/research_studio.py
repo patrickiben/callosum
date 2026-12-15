@@ -806,6 +806,10 @@ class ResearchStudio(studio.Studio):
                 return self.lifecycle.promorph_decompose(data)
             if op == "lc-promorph-roster":
                 return self.lifecycle.export_promorph_roster(data["project"])
+            if op == "lc-context-brief":
+                return self.lifecycle.get_context_brief(data["project"], data.get("target"))
+            if op == "lc-hygiene":
+                return self.lifecycle.get_context_hygiene(data["project"])
             if op == "lc-export":
                 return self.lifecycle.export_bundle(data["project"], data.get("kind", "log"), data.get("target"))
 

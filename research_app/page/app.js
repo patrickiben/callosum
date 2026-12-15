@@ -1071,6 +1071,7 @@ Object.assign(actions, {
           <tr><th>H₁ persistence</th><td>Flag-complex filtration by −similarity; spanning forest H₀ and 𝔽₂ triangle-boundary reduction for H₁; exact ℓ∞ bottleneck distance.</td><td>Sensitive to baseline similarity scale; inspect both native and mean-centered distances.</td></tr>
           <tr><th>Directed spillover</th><td>Φ_ij = α / k_j^out; H=10 forecast-error variance shares θ_ij (Σ NET = 0) and H=15 cumulative absolute impulse responses.</td><td>Static graph scenario with unit identity innovations; no time series is fitted.</td></tr>
           <tr><th>Stage 1 ledger</th><td>8-Boolean readiness check verified against verification/StageOne.lean before emitting PROCESS_LEDGER.md.</td><td>Certifies logical completeness of recorded plan fields, not scientific validity.</td></tr>
+          <tr><th>Stage 2 Lifecycle &amp; ProMorph</th><td>Append-only SHA-256 hash-chained research DAG, 4-stage step archive controls (plan, retain, negative-control byte flip, 6-scope assessment), policy-pruned Role Context Briefs (isolated, minimal_anchor, witness_only, full_branch), and all-pairs write-scope hygiene audit.</td><td>Verifies byte integrity, lineage, and context-window isolation; does not execute project code or prove domain truth.</td></tr>
         </tbody>
       </table></div>`,
       true,
@@ -1086,6 +1087,18 @@ document.addEventListener('click', (e) => {
   }
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
+  const fn = actions[b.dataset.act];
+  if (fn) Promise.resolve(fn(b.dataset.id, b)).catch(fail);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const t = e.target;
+  if (!t || typeof t.closest !== 'function') return;
+  if (t.matches('button,a[href],input,select,textarea,summary')) return;
+  const b = t.closest('[data-act][role="button"]');
+  if (!b || b.disabled) return;
+  e.preventDefault();
   const fn = actions[b.dataset.act];
   if (fn) Promise.resolve(fn(b.dataset.id, b)).catch(fail);
 });

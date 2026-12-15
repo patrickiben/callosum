@@ -643,32 +643,40 @@ impl LifecycleStore {
         if !reply_to.is_empty() {
             info.insert("replyTo".to_string(), json!(reply_to));
         }
-        if let Some(pm_in) = data.get("promorph").and_then(Value::as_object) {
-            let r = clean_json_str(pm_in.get("role"), 120)?.trim().to_string();
-            let m = clean_json_str(pm_in.get("mandate"), 1200)?.trim().to_string();
-            let d = clean_json_str(pm_in.get("deliverable"), 1200)?
-                .trim()
-                .to_string();
-            let mut extras: Vec<(&str, String)> = Vec::new();
-            for &ek in PROMORPH_EXTRA_KEYS {
-                let mut val = clean_json_str(pm_in.get(ek), 1200)?.trim().to_string();
-                if ek == "context_mode" && !val.is_empty() && !CONTEXT_MODES.contains(&val.as_str()) {
-                    val.clear();
+        match data.get("promorph") {
+            Some(Value::Object(pm_in)) => {
+                let r = clean_json_str(pm_in.get("role"), 120)?.trim().to_string();
+                let m = clean_json_str(pm_in.get("mandate"), 1200)?.trim().to_string();
+                let d = clean_json_str(pm_in.get("deliverable"), 1200)?
+                    .trim()
+                    .to_string();
+                let mut extras: Vec<(&str, String)> = Vec::new();
+                for &ek in PROMORPH_EXTRA_KEYS {
+                    let mut val = clean_json_str(pm_in.get(ek), 1200)?.trim().to_string();
+                    if ek == "context_mode" && !val.is_empty() && !CONTEXT_MODES.contains(&val.as_str()) {
+                        val.clear();
+                    }
+                    if !val.is_empty() {
+                        extras.push((ek, val));
+                    }
                 }
-                if !val.is_empty() {
-                    extras.push((ek, val));
+                if !r.is_empty() || !m.is_empty() || !d.is_empty() || !extras.is_empty() {
+                    let mut pm_map = serde_json::Map::new();
+                    pm_map.insert("role".to_string(), json!(r));
+                    pm_map.insert("mandate".to_string(), json!(m));
+                    pm_map.insert("deliverable".to_string(), json!(d));
+                    for (ek, val) in extras {
+                        pm_map.insert(ek.to_string(), json!(val));
+                    }
+                    info.insert("promorph".to_string(), Value::Object(pm_map));
                 }
             }
-            if !r.is_empty() || !m.is_empty() || !d.is_empty() || !extras.is_empty() {
-                let mut pm_map = serde_json::Map::new();
-                pm_map.insert("role".to_string(), json!(r));
-                pm_map.insert("mandate".to_string(), json!(m));
-                pm_map.insert("deliverable".to_string(), json!(d));
-                for (ek, val) in extras {
-                    pm_map.insert(ek.to_string(), json!(val));
+            None | Some(Value::Null) => {
+                if let Some(prev_pm) = prior.and_then(|p| p.get("promorph")).filter(|v| v.is_object()) {
+                    info.insert("promorph".to_string(), prev_pm.clone());
                 }
-                info.insert("promorph".to_string(), Value::Object(pm_map));
             }
+            _ => {}
         }
 
         let rec = Value::Object(info);
