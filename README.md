@@ -1,10 +1,12 @@
 # Callosum
 
-Compare two maps of ideas. Start with [personal interests](#personal-maps) or [research notes](#callosum-research). Both demos run in your browser.
+**Two notes can share very few words and still point to the same idea.** In the Callosum example, *Stargazing* and *Night skies* score just **9.4 out of 100** for similar wording when link names are excluded. Both connect to exactly one other topic, *Photography*.
+
+Compare [personal interests](#personal-maps) to find a project to try together, or join two libraries of [research notes](#callosum-research) and judge suggested connections before seeing their scores. Both demos run in your browser and let you inspect why a pair appeared.
 
 ## Personal maps
 
-Maya calls it stargazing. Leo calls it night skies. See how their links to photography bring the two notes together.
+Maya and Leo could photograph the same patch of sky from different neighborhoods. Try the example to see how their maps suggest that project.
 
 **[YouTube tutorial](https://youtu.be/MnJPQFhY2jk)** · **[Educational companion (PDF)](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Companion.pdf)** · [Interactive demo](https://patrickiben.github.io/callosum/) · [Chapters and transcript](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Transcript.md)
 
@@ -14,7 +16,7 @@ Maya calls it stargazing. Leo calls it night skies. See how their links to photo
 
 ## Callosum Research
 
-Join two research libraries, trace a connection that wording alone might miss, and judge candidate pairs before seeing their scores.
+Compare two research libraries without seeing the scores first. After you record your judgment, reveal the scores and inspect the links behind a suggestion. Change the threshold to see which connections persist. The macOS edition also works with local Markdown libraries.
 
 **[YouTube tutorial](https://youtu.be/Dy8dLrSTCYA)** · **[Educational companion (PDF)](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Companion.pdf)** · [Interactive demo](https://patrickiben.github.io/callosum/research/) · [Chapters and transcript](https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Transcript.md)
 
