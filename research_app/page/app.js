@@ -589,6 +589,11 @@ function startCompare() {
         ${pickerSlot(1)}
       </div>
       <div class="dock" role="toolbar" aria-label="Workspace actions">${dockHtml}</div>
+      <div class="tutorial-links" role="group" aria-label="Callosum Research resources (open in a new tab)">
+        <a href="https://youtu.be/Dy8dLrSTCYA" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+        <a href="https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Transcript.md" target="_blank" rel="noopener noreferrer">Transcript</a>
+        <a href="https://github.com/patrickiben/callosum#callosum-research" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
       <p class="truth">100% local · zero network calls · built-in benchmark is fictional</p>
     </div>`,
     'welcome',
@@ -1060,7 +1065,12 @@ Object.assign(actions, {
   help: () =>
     show(
       'Methods & identification limits',
-      `<div class="reading"><strong>Scope &amp; identification limits</strong><p>Metrics summarize static graphs locally — none establishes causality.</p></div>
+      `<div class="tutorial-links" role="group" aria-label="Callosum Research resources (open in a new tab)">
+        <a href="https://youtu.be/Dy8dLrSTCYA" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+        <a href="https://github.com/patrickiben/callosum/blob/main/education/Callosum_Research_Transcript.md" target="_blank" rel="noopener noreferrer">Transcript</a>
+        <a href="https://github.com/patrickiben/callosum#callosum-research" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+      <div class="reading"><strong>Scope &amp; identification limits</strong><p>Metrics summarize static graphs locally — none establishes causality.</p></div>
       <div class="tablewrap"><table>
         <thead><tr><th>Module</th><th>Exact computation</th><th>Identification limit</th></tr></thead>
         <tbody>

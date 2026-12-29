@@ -761,6 +761,21 @@ main.welcome {
   background: var(--stroke);
   margin: 0 4px;
 }
+.tutorial-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.home-stage .tutorial-links {
+  justify-content: center;
+  margin-block: -10px;
+}
+.tutorial-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  text-underline-offset: 0.2em;
+}
 .truth {
   font-size: 0.72rem;
   letter-spacing: 0.02em;

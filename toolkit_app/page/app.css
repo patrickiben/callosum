@@ -493,6 +493,21 @@ body.dark .dock button.primary:hover:not(:disabled) {
   background: var(--stroke);
   margin: 0 4px;
 }
+.tutorial-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+.stage .tutorial-links {
+  justify-content: center;
+}
+.tutorial-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  text-underline-offset: 0.2em;
+}
 .truth {
   font-size: 0.76rem;
   color: var(--muted);

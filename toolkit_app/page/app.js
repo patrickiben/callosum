@@ -922,6 +922,11 @@ function start() {
     <div class="intro"><div class="over">Explore</div><h1>Find common ground</h1><p>Put two maps side by side to spot shared interests and new ideas.</p></div>
     <div class="stage dotted"><div class="leftart">${art('left')}</div><div class="rightart">${art('right')}</div><div class="pairpick">${picker(0)}<img width="44" height="44" alt="and" src="/icon.svg">${picker(1)}</div>
     <div class="row center"><div class="dock" role="toolbar" aria-label="Workspace actions">${dockHtml}</div></div>
+    <div class="tutorial-links" role="group" aria-label="Callosum resources (open in a new tab)">
+      <a href="https://youtu.be/MnJPQFhY2jk" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+      <a href="https://github.com/patrickiben/callosum/blob/main/education/Callosum_Transcript.md" target="_blank" rel="noopener noreferrer">Transcript</a>
+      <a href="https://github.com/patrickiben/callosum#personal-maps" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
     <p class="truth">100% private in your browser · Maya &amp; Leo’s example is fictional</p></div>
     <div class="rootwork" aria-hidden="true">${rootSystem()}</div>
     <canvas id="ideaFireflies" aria-hidden="true"></canvas>`,
@@ -1057,7 +1062,13 @@ Object.assign(actions, {
   help: () =>
     show(
       'How Callosum works',
-      `<div class="guide"><h3>1 &nbsp; Make a map</h3><p>A map is a collection of topics and the links you draw between them. Try three things you care about. Paste a list, indent topics to connect them, or use Hiking → Photography. Guided prompts and spreadsheets work too. Open a topic to add a note. Find links suggests mentions already in your text.</p>
+      `<div class="guide">
+ <div class="tutorial-links" role="group" aria-label="Callosum resources (open in a new tab)">
+   <a href="https://youtu.be/MnJPQFhY2jk" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+   <a href="https://github.com/patrickiben/callosum/blob/main/education/Callosum_Transcript.md" target="_blank" rel="noopener noreferrer">Transcript</a>
+   <a href="https://github.com/patrickiben/callosum#personal-maps" target="_blank" rel="noopener noreferrer">GitHub</a>
+ </div>
+ <h3>1 &nbsp; Make a map</h3><p>A map is a collection of topics and the links you draw between them. Try three things you care about. Paste a list, indent topics to connect them, or use Hiking → Photography. Guided prompts and spreadsheets work too. Open a topic to add a note. Find links suggests mentions already in your text.</p>
  <h3>2 &nbsp; Compare two perspectives</h3><p>Use two maps of your own or exchange a selection of topic names and links with someone else. Shared names are starting points. You can correct a match, look for common neighbors or choose any pair yourself. On larger maps (over 48 topics), pick any topic to explore its nearby connections.</p>
  <h3>3 &nbsp; Decide what to try</h3><p>Save a pair, plan one small step together and download your plan. Need to plan a formal study? Turn on Research mode under On this device.</p>
  <details><summary>Reading a map</summary><p>Purple and teal distinguish the two maps. Gold marks a match. Lines are links; use Show arrows to display link direction. Distance on screen is only for layout. Use the topic lists for a keyboard alternative to clicking the graph. Drag to move around and use the zoom buttons to change scale.</p></details>
