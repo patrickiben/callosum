@@ -2,6 +2,49 @@
   'use strict';
   if (!window.callosum?.desktop) return;
 
+  // WKWebView blocks new windows and off-site navigation. Keep normal links in --serve.
+  if (window.__CALLOSUM_NATIVE_WINDOW__) {
+    function showAddresses(root) {
+      const links = $('.tutorial-links', root);
+      if (!links) return;
+      const details = document.createElement('details');
+      details.style.cssText = 'width:min(100%, 42rem);margin:0;padding:0;border:0';
+      const title = document.createElement('summary');
+      title.textContent = 'YouTube tutorial, transcript and GitHub';
+      title.style.cssText = 'text-align:center;line-height:2';
+      const note = document.createElement('p');
+      note.className = 'smalltxt';
+      note.textContent = 'Select an address, press ⌘C, then paste it into your browser with ⌘V.';
+      details.append(title, note);
+      for (const link of $$('a[href]', links)) {
+        const label = document.createElement('label');
+        label.textContent = link.textContent;
+        label.style.cssText = 'display:block;margin-top:10px';
+        const field = document.createElement('input');
+        field.type = 'url';
+        field.readOnly = true;
+        field.value = link.href;
+        field.addEventListener('focus', () => field.select());
+        field.addEventListener('click', () => field.select());
+        label.append(field);
+        details.append(label);
+      }
+      links.replaceWith(details);
+    }
+
+    // Render through the shared view hook so reset and direct returns both use the same controls.
+    const renderView = view;
+    view = (...args) => {
+      renderView(...args);
+      if (main.classList.contains('welcome')) showAddresses(main);
+    };
+    const renderHelp = actions.help;
+    actions.help = () => {
+      renderHelp();
+      showAddresses(modal);
+    };
+  }
+
   let cachedSystem = null;
   let systemPolicy = 'balanced';
 
